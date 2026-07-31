@@ -1,10 +1,11 @@
-import { RiAddLine, RiSubtractLine } from "@remixicon/react";
 import type { LenisOptions } from "lenis";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
 import { type LenisRef, ReactLenis } from "lenis/react";
 import {
+	type Dispatch,
+	type SetStateAction,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -27,6 +28,8 @@ interface PdfViewerProps {
 	onToggleFinding: (findingId: string) => void;
 	pdf: QueuedPdf | null;
 	progressError: string | null;
+	setZoomTarget: Dispatch<SetStateAction<number>>;
+	zoomTarget: number;
 }
 
 const smoothScrollOptions = {
@@ -45,22 +48,17 @@ export function PdfViewer({
 	onTextReady,
 	pdf,
 	progressError,
+	setZoomTarget,
+	zoomTarget,
 }: PdfViewerProps) {
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [pages, setPages] = useState<ContractPage[]>([]);
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
 	const [zoom, setZoom] = useState(1);
-	const [zoomTarget, setZoomTarget] = useState(1);
 	const lenisRef = useRef<LenisRef>(null);
 	const scrollAnchorRef = useRef<number | null>(null);
 	const zoomRef = useRef(1);
-	const zoomIn = useCallback(() => {
-		setZoomTarget((current) => Math.min(2.5, current + 0.1));
-	}, []);
-	const zoomOut = useCallback(() => {
-		setZoomTarget((current) => Math.max(0.6, current - 0.1));
-	}, []);
 	const rememberScrollAnchor = useCallback(() => {
 		const wrapper = lenisRef.current?.wrapper;
 		if (wrapper?.scrollHeight) {
@@ -130,7 +128,7 @@ export function PdfViewer({
 			passive: false,
 		});
 		return () => viewer.removeEventListener("wheel", zoomPdf, true);
-	}, [viewer]);
+	}, [setZoomTarget, viewer]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -196,7 +194,7 @@ export function PdfViewer({
 			cancelled = true;
 			loadingTask?.destroy().catch(() => undefined);
 		};
-	}, [onTextError, onTextReady, pdf]);
+	}, [onTextError, onTextReady, pdf, setZoomTarget]);
 
 	if (!pdf) {
 		return (
@@ -275,35 +273,6 @@ export function PdfViewer({
 					</div>
 				)}
 			</ReactLenis>
-			{document ? (
-				<div className="absolute bottom-4 left-4 flex items-center rounded-lg bg-surface-tertiary/95 p-1 shadow-lg backdrop-blur">
-					<button
-						aria-label="Zoom out"
-						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
-						data-tooltip="Zoom out"
-						data-tooltip-side="top"
-						disabled={zoomTarget <= 0.6}
-						onClick={zoomOut}
-						type="button"
-					>
-						<RiSubtractLine aria-hidden="true" className="size-4" />
-					</button>
-					<span className="w-12 text-center text-white/70 text-xs">
-						{Math.round(zoom * 100)}%
-					</span>
-					<button
-						aria-label="Zoom in"
-						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
-						data-tooltip="Zoom in"
-						data-tooltip-side="top"
-						disabled={zoomTarget >= 2.5}
-						onClick={zoomIn}
-						type="button"
-					>
-						<RiAddLine aria-hidden="true" className="size-4" />
-					</button>
-				</div>
-			) : null}
 			{documentFindings.length ? (
 				<div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
 					{documentFindings.map((finding) => (

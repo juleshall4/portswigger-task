@@ -4,10 +4,11 @@ import { PdfCard } from "./pdf-card";
 import type { usePdfQueue } from "./use-pdf-queue";
 
 interface PdfSidebarProps {
+	processingPdfIds: string[];
 	queue: ReturnType<typeof usePdfQueue>;
 }
 
-export function PdfSidebar({ queue }: PdfSidebarProps) {
+export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 	const [completedOpen, setCompletedOpen] = useState(false);
 	const toggleCompleted = useCallback(() => {
 		setCompletedOpen((open) => !open);
@@ -100,7 +101,12 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 									className={`space-y-1 rounded-md ${group.status === "completed" && !completedOpen ? "hidden" : ""}`}
 								>
 									{group.pdfs.map((pdf) => (
-										<PdfCard key={pdf.id} pdf={pdf} queue={queue} />
+										<PdfCard
+											key={pdf.id}
+											pdf={pdf}
+											processing={processingPdfIds.includes(pdf.id)}
+											queue={queue}
+										/>
 									))}
 								</ul>
 							</section>

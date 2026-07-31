@@ -115,7 +115,7 @@ export function PdfPage({
 							{findingSegments.map((segment) => (
 								<span
 									aria-hidden="true"
-									className={`absolute rounded-sm opacity-100 ring-1 transition-colors ${completed && finding.category === "look" ? "bg-emerald-300/25 ring-emerald-400/30" : highlightClass[finding.category]}`}
+									className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${completed && finding.category === "look" ? "bg-emerald-300/25 ring-emerald-400/30" : highlightClass[finding.category]}`}
 									key={segment.id}
 									style={{
 										height: `${segment.rect.height * 100}%`,

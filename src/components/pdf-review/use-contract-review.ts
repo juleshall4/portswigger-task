@@ -15,16 +15,19 @@ interface AnalysisResult {
 const pendingAnalyses = new Map<string, Promise<AnalysisResult>>();
 
 export function useContractReview(pdf: QueuedPdf | null) {
+	const cacheReady = useRef(false);
 	const requestId = useRef(0);
 	const pages = useRef<ContractPage[]>([]);
 	const [analysis, setAnalysis] = useState<ContractAnalysis | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [processingIds, setProcessingIds] = useState<string[]>([]);
 	const [status, setStatus] = useState<AnalysisStatus>("idle");
 	const [storageError, setStorageError] = useState<string | null>(null);
 
 	useEffect(() => {
 		requestId.current += 1;
 		const currentRequest = requestId.current;
+		cacheReady.current = false;
 		pages.current = [];
 		setAnalysis(null);
 		setError(null);
@@ -34,14 +37,21 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		if (pdf) {
 			loadStoredAnalysis(pdf.id)
 				.then((storedAnalysis) => {
-					if (requestId.current === currentRequest && storedAnalysis) {
+					if (requestId.current !== currentRequest) {
+						return;
+					}
+					cacheReady.current = true;
+					if (storedAnalysis) {
 						setAnalysis(storedAnalysis);
 						setStatus("complete");
+					} else if (pages.current.length) {
+						setStatus("ready");
 					}
 				})
 				.catch(() => {
 					if (requestId.current === currentRequest) {
 						setStorageError("Saved reviews could not be loaded.");
+						setStatus("error");
 					}
 				});
 		}
@@ -69,6 +79,9 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			setAnalysis(null);
 			setError(null);
 			setStatus("analyzing");
+			setProcessingIds((current) =>
+				current.includes(pdf.id) ? current : [...current, pdf.id]
+			);
 
 			try {
 				await loadStoredAnalysis(pdf.id).catch(() => {
@@ -117,20 +130,27 @@ export function useContractReview(pdf: QueuedPdf | null) {
 					);
 					setStatus("error");
 				}
+			} finally {
+				setProcessingIds((current) => current.filter((id) => id !== pdf.id));
 			}
 		},
 		[pdf]
 	);
 
-	const retry = useCallback(() => {
-		if (pages.current.length) {
-			run(pages.current);
-		}
-	}, [run]);
 	const prepare = useCallback((nextPages: ContractPage[]) => {
 		pages.current = nextPages;
-		setStatus((current) => (current === "complete" ? current : "ready"));
+		if (cacheReady.current) {
+			setStatus((current) =>
+				current === "complete" || current === "analyzing" ? current : "ready"
+			);
+		}
 	}, []);
+
+	useEffect(() => {
+		if (status === "ready" && pages.current.length) {
+			run(pages.current);
+		}
+	}, [run, status]);
 
 	const failExtraction = useCallback((message: string) => {
 		setError(message);
@@ -142,8 +162,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		error,
 		failExtraction,
 		prepare,
-		retry,
-		start: retry,
+		processingIds,
 		status,
 		storageError,
 	};

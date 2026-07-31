@@ -1,0 +1,37 @@
+import { RiAddLine, RiSubtractLine } from "@remixicon/react";
+
+interface ZoomControlsProps {
+	onZoomIn: () => void;
+	onZoomOut: () => void;
+	zoom: number;
+}
+
+export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
+	return (
+		<div className="absolute left-12 flex items-center rounded-md bg-white/4 p-0.5">
+			<button
+				aria-label="Zoom out"
+				className="icon-tooltip relative flex size-7 items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+				data-tooltip="Zoom out"
+				disabled={zoom <= 0.6}
+				onClick={onZoomOut}
+				type="button"
+			>
+				<RiSubtractLine aria-hidden="true" className="size-4" />
+			</button>
+			<span className="w-11 text-center text-white/65 text-xs">
+				{Math.round(zoom * 100)}%
+			</span>
+			<button
+				aria-label="Zoom in"
+				className="icon-tooltip relative flex size-7 items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+				data-tooltip="Zoom in"
+				disabled={zoom >= 2.5}
+				onClick={onZoomIn}
+				type="button"
+			>
+				<RiAddLine aria-hidden="true" className="size-4" />
+			</button>
+		</div>
+	);
+}

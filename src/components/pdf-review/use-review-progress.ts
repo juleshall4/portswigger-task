@@ -108,9 +108,11 @@ export function useReviewProgress(
 				: [...current, findingId]
 		);
 	}, []);
+	const clearCompleted = useCallback(() => setCompletedIds([]), []);
 
 	return {
 		allFindings: analysis?.findings ?? [],
+		clearCompleted,
 		completedIds,
 		findings,
 		storageError,

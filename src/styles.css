@@ -45,7 +45,7 @@ body {
 .icon-tooltip:hover::after {
 	opacity: 1;
 	transform: translateX(-50%) translateY(0);
-	transition-delay: 1.6s;
+	transition-delay: 0.5s;
 }
 
 .icon-tooltip:focus-visible::after {
@@ -56,4 +56,23 @@ body {
 .icon-tooltip[data-tooltip-side='top']::after {
 	top: auto;
 	bottom: calc(100% + 0.375rem);
+}
+
+@keyframes filtering-progress {
+	from {
+		transform: translateX(-110%);
+	}
+	to {
+		transform: translateX(210%);
+	}
+}
+
+.filtering-progress {
+	animation: filtering-progress 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.filtering-progress {
+		animation: none;
+	}
 }
