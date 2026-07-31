@@ -1,4 +1,4 @@
-import { RiCheckLine, RiErrorWarningFill } from "@remixicon/react";
+import { RiCheckLine } from "@remixicon/react";
 import { type CSSProperties, type MouseEvent, useCallback } from "react";
 import type { ContractFinding } from "../pdf-review/types";
 
@@ -6,8 +6,10 @@ interface FindingNoticeProps {
 	anchor?: boolean;
 	className?: string;
 	finding: ContractFinding;
+	findingNumber: number;
 	onSelect: (findingId: string) => void;
 	reviewed: boolean;
+	selected: boolean;
 	style?: CSSProperties;
 }
 
@@ -15,8 +17,10 @@ export function FindingNotice({
 	anchor = true,
 	className = "",
 	finding,
+	findingNumber,
 	onSelect,
 	reviewed,
+	selected,
 	style,
 }: FindingNoticeProps) {
 	const select = useCallback(
@@ -40,7 +44,7 @@ export function FindingNotice({
 				aria-label={
 					reviewed ? `Reviewed: ${finding.title}` : `Review: ${finding.title}`
 				}
-				className={`flex size-5 cursor-pointer items-center justify-center rounded-full font-bold text-[10px] ${reviewed ? "text-white/40" : "text-amber-400"}`}
+				className={`flex size-5 cursor-pointer items-center justify-center rounded-full font-bold text-[10px] ${selected ? "bg-amber-400 text-[#131313]" : "bg-[#131313] text-white/75"}`}
 				data-finding-id={finding.id}
 				onClick={select}
 				type="button"
@@ -48,7 +52,7 @@ export function FindingNotice({
 				{reviewed ? (
 					<RiCheckLine aria-hidden="true" className="size-4" />
 				) : (
-					<RiErrorWarningFill aria-hidden="true" className="size-5" />
+					<span aria-hidden="true">{findingNumber}</span>
 				)}
 			</button>
 		</div>

@@ -13,8 +13,13 @@ export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 	const [archivedOpen, setArchivedOpen] = useState(false);
 	const [inReviewOpen, setInReviewOpen] = useState(true);
 	const toggleArchived = useCallback(() => {
+		if (archivedOpen) {
+			queue.selectPdfById(
+				queue.pdfs.find((pdf) => pdf.status === "active")?.id ?? null
+			);
+		}
 		setArchivedOpen((open) => !open);
-	}, []);
+	}, [archivedOpen, queue]);
 	const toggleInReview = useCallback(() => {
 		setInReviewOpen((open) => !open);
 	}, []);

@@ -50,7 +50,12 @@ export function usePdfQueue() {
 						...restoredPdfs.filter((pdf) => !currentIds.has(pdf.id)),
 					];
 				});
-				setSelectedId((current) => current ?? restoredPdfs[0]?.id ?? null);
+				setSelectedId(
+					(current) =>
+						current ??
+						restoredPdfs.find((pdf) => pdf.status === "active")?.id ??
+						null
+				);
 				setStorageReady(true);
 			})
 			.catch(() => {
@@ -122,14 +127,20 @@ export function usePdfQueue() {
 		setSelectedId(addedPdfs[0].id);
 	}, []);
 
-	const selectPdf = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-		const id = event.currentTarget.dataset.pdfId ?? null;
-
+	const selectPdfById = useCallback((id: string | null) => {
 		setSelectedId(id);
+		if (!id) {
+			return;
+		}
 		setPdfs((current) =>
 			current.map((pdf) => (pdf.id === id ? { ...pdf, unread: false } : pdf))
 		);
 	}, []);
+	const selectPdf = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) =>
+			selectPdfById(event.currentTarget.dataset.pdfId ?? null),
+		[selectPdfById]
+	);
 	const renamePdf = useCallback((id: string, nextName: string) => {
 		setPdfs((current) => renamePdfInQueue(current, id, nextName));
 	}, []);
@@ -151,6 +162,12 @@ export function usePdfQueue() {
 				(status === "active" || status === "completed")
 			) {
 				setPdfs((current) => movePdf(current, id, status));
+				if (selectedId === id && status === "completed") {
+					selectPdfById(
+						pdfs.find((pdf) => pdf.id !== id && pdf.status === "active")?.id ??
+							null
+					);
+				}
 			}
 
 			if (action === "delete") {
@@ -165,11 +182,13 @@ export function usePdfQueue() {
 				setPdfs(remainingPdfs);
 
 				if (selectedId === id) {
-					setSelectedId(remainingPdfs[0]?.id ?? null);
+					selectPdfById(
+						remainingPdfs.find((pdf) => pdf.status === "active")?.id ?? null
+					);
 				}
 			}
 		},
-		[pdfs, selectedId]
+		[pdfs, selectPdfById, selectedId]
 	);
 
 	const startPdfDrag = useCallback((event: DragEvent<HTMLButtonElement>) => {
@@ -207,6 +226,7 @@ export function usePdfQueue() {
 		selectedId,
 		selectedPdf,
 		selectPdf,
+		selectPdfById,
 		startPdfDrag,
 		storageError,
 	};

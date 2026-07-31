@@ -30,7 +30,7 @@ function Home() {
 	const [zoomTarget, setZoomTarget] = useState(1);
 	const queue = usePdfQueue();
 	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
-	const review = useContractReview(selectedPdf ?? null);
+	const review = useContractReview(selectedPdf ?? null, queue.pdfs);
 	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
 	const progressError = [
 		progress.storageError,
@@ -136,7 +136,7 @@ function Home() {
 						<p className="font-regular text-sm">Document preview</p>
 					)}
 					<div className="absolute right-3 flex items-center">
-						{review.analysis ? (
+						{review.status === "complete" ? (
 							<>
 								<button
 									aria-label={

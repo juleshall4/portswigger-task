@@ -1,6 +1,5 @@
 import type { LenisOptions } from "lenis";
-import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import "lenis/dist/lenis.css";
 import { type LenisRef, ReactLenis } from "lenis/react";
 import {
@@ -19,8 +18,8 @@ import {
 	getPreviousFindingId,
 } from "../pdf-review/use-review-progress";
 import { FindingCard } from "./finding-card";
+import { getCachedPdf, loadCachedPdf } from "./pdf-document-cache";
 import { PdfPage } from "./pdf-page";
-import { createTextSegments } from "./text-segments";
 import {
 	getAnchoredScroll,
 	getFindingFitZoom,
@@ -59,7 +58,7 @@ interface FindingCardOverlayProps {
 
 const smoothScrollOptions = {
 	autoRaf: true,
-	lerp: 0.2,
+	lerp: 0.27,
 	overscroll: true,
 	smoothWheel: true,
 } satisfies LenisOptions;
@@ -186,7 +185,15 @@ export function PdfViewer({
 	const [zoom, setZoom] = useState(1);
 	const [cardAtTop, setCardAtTop] = useState(false);
 	const [ignoreHighlightsHidden, setIgnoreHighlightsHidden] = useState(false);
+	const [pdfTransitionReady, setPdfTransitionReady] = useState(true);
+	const ignoreHoverReleaseRef = useRef<ReturnType<typeof setTimeout> | null>(
+		null
+	);
+	const activeFindingRef = useRef<string | null>(null);
+	const pdfId = pdf?.id;
 	const pdfUrl = pdf?.url;
+	const previousPdfUrlRef = useRef(pdfUrl);
+	const pdfChanged = previousPdfUrlRef.current !== pdfUrl;
 	const lenisRef = useRef<LenisRef>(null);
 	const scrollAnchorRef = useRef<number | null>(null);
 	const [scrollRequest, setScrollRequest] = useState<{
@@ -195,6 +202,26 @@ export function PdfViewer({
 	} | null>(null);
 	const zoomRef = useRef(1);
 	const canNavigateFindings = showHighlights && reviewFindings.length > 1;
+	useEffect(() => {
+		previousPdfUrlRef.current = pdfUrl;
+		setPdfTransitionReady(false);
+	}, [pdfUrl]);
+	useEffect(() => {
+		if (!(pdfUrl && document && pages.length && !pdfTransitionReady)) {
+			return;
+		}
+
+		let nextFrame: number | null = null;
+		const frame = requestAnimationFrame(() => {
+			nextFrame = requestAnimationFrame(() => setPdfTransitionReady(true));
+		});
+		return () => {
+			cancelAnimationFrame(frame);
+			if (nextFrame !== null) {
+				cancelAnimationFrame(nextFrame);
+			}
+		};
+	}, [document, pages.length, pdfTransitionReady, pdfUrl]);
 	const fitFinding = useCallback(() => {
 		if (viewer) {
 			const rootFontSize = Number.parseFloat(
@@ -220,8 +247,27 @@ export function PdfViewer({
 		[fitFinding]
 	);
 	const onIgnoreHoverChange = useCallback((hidden: boolean) => {
-		setIgnoreHighlightsHidden(hidden);
+		if (ignoreHoverReleaseRef.current !== null) {
+			clearTimeout(ignoreHoverReleaseRef.current);
+			ignoreHoverReleaseRef.current = null;
+		}
+		if (hidden) {
+			setIgnoreHighlightsHidden(true);
+			return;
+		}
+		ignoreHoverReleaseRef.current = setTimeout(() => {
+			ignoreHoverReleaseRef.current = null;
+			setIgnoreHighlightsHidden(false);
+		}, 80);
 	}, []);
+	useEffect(
+		() => () => {
+			if (ignoreHoverReleaseRef.current !== null) {
+				clearTimeout(ignoreHoverReleaseRef.current);
+			}
+		},
+		[]
+	);
 	const skimNextFinding = useCallback(() => {
 		const nextFindingId = getNextFindingId(reviewFindings, activeFindingId);
 		fitFinding();
@@ -242,6 +288,9 @@ export function PdfViewer({
 		}
 	}, [activeFindingId, fitFinding, reviewFindings]);
 	useTabNavigation(canNavigateFindings, skimNextFinding);
+	useEffect(() => {
+		activeFindingRef.current = activeFindingId;
+	}, [activeFindingId]);
 	useEffect(() => {
 		if (
 			!(
@@ -287,47 +336,86 @@ export function PdfViewer({
 		}
 
 		const findingIds = new Set(reviewFindings.map((finding) => finding.id));
+		let scrollFrame: number | null = null;
+		let scrollSettleTimer: ReturnType<typeof setTimeout> | null = null;
 		const updateActiveFinding = () => {
-			const wrapperRect = wrapper.getBoundingClientRect();
-			const viewportCenter = wrapperRect.top + wrapperRect.height / 2;
-			const candidates = Array.from(
-				wrapper.querySelectorAll<HTMLButtonElement>("button[data-finding-id]")
-			)
-				.map((target) => {
-					const { findingId } = target.dataset;
-					if (!(findingId && findingIds.has(findingId))) {
-						return null;
-					}
-					const rect = target.getBoundingClientRect();
-					if (
-						rect.bottom <= wrapperRect.top ||
-						rect.top >= wrapperRect.bottom
-					) {
-						return null;
-					}
-					return {
-						distance: Math.abs((rect.top + rect.bottom) / 2 - viewportCenter),
-						findingId,
-					};
-				})
-				.filter(
-					(
-						candidate
-					): candidate is {
-						findingId: string;
-						distance: number;
-					} => Boolean(candidate)
-				)
-				.sort((left, right) => left.distance - right.distance);
-			const nextFindingId = candidates[0]?.findingId ?? null;
-			setActiveFindingId((current) =>
-				current === nextFindingId ? current : nextFindingId
-			);
+			if (scrollSettleTimer !== null) {
+				clearTimeout(scrollSettleTimer);
+			}
+			scrollSettleTimer = setTimeout(() => {
+				scrollSettleTimer = null;
+				if (scrollFrame !== null) {
+					return;
+				}
+				scrollFrame = requestAnimationFrame(() => {
+					scrollFrame = null;
+					const wrapperRect = wrapper.getBoundingClientRect();
+					const viewportCenter = wrapperRect.top + wrapperRect.height / 2;
+					const candidates = Array.from(
+						wrapper.querySelectorAll<HTMLButtonElement>(
+							"button[data-finding-id]"
+						)
+					)
+						.map((target) => {
+							const { findingId } = target.dataset;
+							if (!(findingId && findingIds.has(findingId))) {
+								return null;
+							}
+							const rect = target.getBoundingClientRect();
+							if (
+								rect.bottom <= wrapperRect.top ||
+								rect.top >= wrapperRect.bottom
+							) {
+								return null;
+							}
+							return {
+								distance: Math.abs(
+									(rect.top + rect.bottom) / 2 - viewportCenter
+								),
+								findingId,
+							};
+						})
+						.filter(
+							(
+								candidate
+							): candidate is {
+								findingId: string;
+								distance: number;
+							} => Boolean(candidate)
+						)
+						.sort((left, right) => left.distance - right.distance);
+					const [nearest] = candidates;
+					const current = activeFindingRef.current
+						? candidates.find(
+								(candidate) => candidate.findingId === activeFindingRef.current
+							)
+						: undefined;
+					const nextFindingId =
+						current &&
+						nearest &&
+						current.findingId !== nearest.findingId &&
+						nearest.distance + 24 >= current.distance
+							? current.findingId
+							: (nearest?.findingId ?? null);
+					activeFindingRef.current = nextFindingId;
+					setActiveFindingId((activeId) =>
+						activeId === nextFindingId ? activeId : nextFindingId
+					);
+				});
+			}, 24);
 		};
 
 		updateActiveFinding();
 		wrapper.addEventListener("scroll", updateActiveFinding, { passive: true });
-		return () => wrapper.removeEventListener("scroll", updateActiveFinding);
+		return () => {
+			wrapper.removeEventListener("scroll", updateActiveFinding);
+			if (scrollSettleTimer !== null) {
+				clearTimeout(scrollSettleTimer);
+			}
+			if (scrollFrame !== null) {
+				cancelAnimationFrame(scrollFrame);
+			}
+		};
 	}, [pages.length, reviewFindings, scrollRequest, showHighlights]);
 	const rememberScrollAnchor = useCallback(() => {
 		const wrapper = lenisRef.current?.wrapper;
@@ -402,7 +490,6 @@ export function PdfViewer({
 
 	useEffect(() => {
 		let cancelled = false;
-		let loadingTask: PDFDocumentLoadingTask | null = null;
 
 		setDocument(null);
 		setActiveFindingId(null);
@@ -415,43 +502,25 @@ export function PdfViewer({
 		setZoomTarget(1);
 		zoomRef.current = 1;
 
-		if (pdfUrl) {
-			import("pdfjs-dist")
-				.then((pdfjs) => {
-					pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-					loadingTask = pdfjs.getDocument({ url: pdfUrl });
-					return loadingTask.promise;
-				})
-				.then((nextDocument) => {
-					if (!cancelled) {
-						setDocument(nextDocument);
-					}
+		const cached = pdfId ? getCachedPdf(pdfId) : null;
+		if (cached) {
+			setDocument(cached.document);
+			setPages(cached.pages);
+			onTextReady(cached.pages);
+			return () => {
+				cancelled = true;
+			};
+		}
 
-					return Promise.all(
-						Array.from(
-							{ length: nextDocument.numPages },
-							(_, index) => index + 1
-						).map(async (pageNumber) => {
-							const page = await nextDocument.getPage(pageNumber);
-							const text = await page.getTextContent();
-							const viewport = page.getViewport({ scale: 1 });
-
-							return {
-								pageNumber,
-								segments: createTextSegments(
-									pageNumber,
-									text.items.map((item) => ("str" in item ? item : {})),
-									viewport
-								),
-							};
-						})
-					);
-				})
-				.then((extractedPages) => {
-					if (!cancelled) {
-						setPages(extractedPages);
-						onTextReady(extractedPages);
+		if (pdfId && pdfUrl) {
+			loadCachedPdf({ id: pdfId, url: pdfUrl })
+				.then(({ document: nextDocument, pages: extractedPages }) => {
+					if (cancelled) {
+						return;
 					}
+					setDocument(nextDocument);
+					setPages(extractedPages);
+					onTextReady(extractedPages);
 				})
 				.catch((reason: unknown) => {
 					if (!cancelled) {
@@ -466,9 +535,8 @@ export function PdfViewer({
 
 		return () => {
 			cancelled = true;
-			loadingTask?.destroy().catch(() => undefined);
 		};
-	}, [onTextError, onTextReady, pdfUrl, setZoomTarget]);
+	}, [onTextError, onTextReady, pdfId, pdfUrl, setZoomTarget]);
 
 	if (!pdf) {
 		return (
@@ -503,7 +571,12 @@ export function PdfViewer({
 	const activeFindingIndex = activeFinding
 		? reviewFindings.findIndex((finding) => finding.id === activeFinding.id) + 1
 		: 0;
-	const reviewUiVisible = showHighlights && Boolean(activeFinding);
+	const findingNumberById = new Map(
+		reviewFindings.map((finding, index) => [finding.id, index + 1] as const)
+	);
+	const reviewUiVisible =
+		!pdfChanged &&
+		Boolean(document && pages.length && showHighlights && activeFinding);
 
 	return (
 		<section
@@ -517,7 +590,7 @@ export function PdfViewer({
 			>
 				{document ? (
 					<div
-						className={`flex w-full flex-col items-center gap-6 transition-transform duration-200 [direction:ltr] ${reviewUiVisible ? "-translate-x-[8.375rem]" : ""}`}
+						className={`flex w-full flex-col items-center gap-6 [direction:ltr] ${pdfChanged || !pdfTransitionReady ? "" : "transition-transform duration-200"} ${reviewUiVisible ? "-translate-x-[8.375rem]" : ""}`}
 					>
 						{/* ponytail: eager rendering suits short contracts; virtualize if large PDFs become common */}
 						{Array.from(
@@ -527,6 +600,7 @@ export function PdfViewer({
 							<PdfPage
 								activeFindingId={activeFindingId}
 								document={document}
+								findingNumberById={findingNumberById}
 								findings={findings}
 								ignoreHighlightsHidden={ignoreHighlightsHidden}
 								key={pageNumber}

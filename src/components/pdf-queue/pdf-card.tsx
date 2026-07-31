@@ -49,14 +49,14 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 						aria-label={
 							pdf.status === "active"
 								? `Archive ${pdf.name}`
-								: `Move ${pdf.name} back to review queue`
+								: `Move ${pdf.name} to active`
 						}
 						className="icon-tooltip absolute top-0.5 right-8 flex size-7 cursor-pointer items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
 						data-pdf-action="move"
 						data-pdf-id={pdf.id}
 						data-pdf-status={pdf.status === "active" ? "completed" : "active"}
 						data-tooltip={
-							pdf.status === "active" ? "Archive" : "Move to review queue"
+							pdf.status === "active" ? "Archive" : "Move to active"
 						}
 						onClick={queue.handlePdfAction}
 						type="button"

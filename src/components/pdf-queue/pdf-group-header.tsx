@@ -1,5 +1,5 @@
-import { RiArrowRightSLine, RiMoreLine } from "@remixicon/react";
-import { useCallback, useEffect, useState } from "react";
+import { RiArrowRightSLine, RiDownloadLine } from "@remixicon/react";
+import { useCallback, useState } from "react";
 import { downloadPdfZip } from "./export-pdfs";
 import type { QueuedPdf } from "./types";
 
@@ -22,39 +22,17 @@ export function PdfGroupHeader({
 }: PdfGroupHeaderProps) {
 	const [error, setError] = useState<string | null>(null);
 	const [exporting, setExporting] = useState(false);
-	const [menuOpen, setMenuOpen] = useState(false);
-	const toggleMenu = useCallback(() => setMenuOpen((current) => !current), []);
 	const exportAll = useCallback(async () => {
 		setExporting(true);
 		setError(null);
 		try {
 			await downloadPdfZip(pdfs, archiveName);
-			setMenuOpen(false);
 		} catch {
 			setError("Documents could not be exported.");
 		} finally {
 			setExporting(false);
 		}
 	}, [archiveName, pdfs]);
-	useEffect(() => {
-		if (!menuOpen) {
-			return;
-		}
-
-		const closeMenu = (event: PointerEvent) => {
-			if (
-				!(
-					event.target instanceof Element &&
-					event.target.closest("[data-export-menu]")
-				)
-			) {
-				setMenuOpen(false);
-			}
-		};
-		globalThis.document.addEventListener("pointerdown", closeMenu);
-		return () =>
-			globalThis.document.removeEventListener("pointerdown", closeMenu);
-	}, [menuOpen]);
 
 	return (
 		<div className="group/header relative">
@@ -74,39 +52,17 @@ export function PdfGroupHeader({
 				</span>
 			</button>
 			{canExport ? (
-				<>
-					<button
-						aria-expanded={menuOpen}
-						aria-haspopup="menu"
-						aria-label={`${label} document actions`}
-						className={`icon-tooltip absolute top-1.5 right-8 z-10 flex size-6 cursor-pointer items-center justify-center text-white/30 opacity-0 transition hover:text-white/70 focus-visible:opacity-100 group-hover/header:opacity-100 ${menuOpen ? "text-white/70 opacity-100" : ""}`}
-						data-export-menu
-						data-tooltip="More"
-						data-tooltip-side="top"
-						onClick={toggleMenu}
-						type="button"
-					>
-						<RiMoreLine aria-hidden="true" className="size-3.5" />
-					</button>
-					{menuOpen ? (
-						<div
-							className="absolute top-9 right-8 z-50 w-40 rounded-md bg-surface-primary p-1 shadow-xl"
-							data-export-menu
-							role="menu"
-						>
-							<button
-								className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-white/65 text-xs transition hover:bg-white/6 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-								disabled={exporting || !pdfs.length}
-								onClick={exportAll}
-								role="menuitem"
-								type="button"
-							>
-								<span>{exporting ? "Exporting…" : "Export all"}</span>
-								<span className="text-white/30">.zip</span>
-							</button>
-						</div>
-					) : null}
-				</>
+				<button
+					aria-label={`Download ${label.toLowerCase()} documents as ZIP`}
+					className="icon-tooltip absolute top-1.5 right-8 z-10 flex size-6 cursor-pointer items-center justify-center text-white/30 opacity-0 transition hover:text-white/70 focus-visible:opacity-100 disabled:cursor-not-allowed disabled:opacity-30 group-hover/header:opacity-100"
+					data-tooltip={exporting ? "Downloading…" : "Download ZIP"}
+					data-tooltip-side="top"
+					disabled={exporting || !pdfs.length}
+					onClick={exportAll}
+					type="button"
+				>
+					<RiDownloadLine aria-hidden="true" className="size-3.5" />
+				</button>
 			) : null}
 			{error ? <p className="px-2 pb-2 text-red-300 text-xs">{error}</p> : null}
 		</div>

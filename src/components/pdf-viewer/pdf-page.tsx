@@ -1,7 +1,6 @@
 import { useHighlight } from "@highlighters/react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
-	type CSSProperties,
 	type MouseEvent,
 	useCallback,
 	useEffect,
@@ -13,57 +12,52 @@ import { FindingNotice } from "./finding-notice";
 
 interface PdfHighlightProps {
 	finding: ContractFinding;
-	host: HTMLElement | null;
 	ignoreHighlightsHidden: boolean;
 	onIgnoreHoverChange: (hidden: boolean) => void;
 	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
-	segment: TextSegment;
+	pageHeight: number;
+	segments: TextSegment[];
 	selected: boolean;
-	style: CSSProperties;
-	textSize: number;
 }
 
 function PdfHighlight({
 	finding,
-	host,
 	ignoreHighlightsHidden,
 	onIgnoreHoverChange,
 	onSelectFinding,
-	segment,
+	pageHeight,
+	segments,
 	selected,
-	style,
-	textSize,
 }: PdfHighlightProps) {
 	let baseOpacity = 0.46;
 	let color = "#f4d878";
 	if (finding.category === "ignore") {
 		baseOpacity = 0.52;
 		color = "#9fa7b1";
-	} else if (selected) {
-		baseOpacity = 0.84;
-		color = "#c4880d";
 	}
 	const targetRef = useRef<HTMLElement>(null);
+	const [markHost, setMarkHost] = useState<HTMLSpanElement | null>(null);
 	const setTarget = useCallback((element: HTMLElement | null) => {
 		targetRef.current = element;
 	}, []);
-	const markRef = useHighlight(
+	useHighlight(
 		targetRef,
 		{
 			animation: { draw: false },
 			color,
+			edge: {
+				cap: "flat",
+				radius: 1,
+				roughness: 0.08,
+				waviness: 0.35,
+			},
 			opacity: baseOpacity,
-			tip: { type: "fine" },
+			paper: { absorbency: 0.15 },
+			snap: "none",
+			tip: { overshoot: -1, overshootJitter: 0, type: "fine" },
 		},
-		host
+		markHost
 	);
-	useEffect(() => {
-		if (finding.category === "ignore") {
-			markRef.current?.update({
-				opacity: ignoreHighlightsHidden ? 0 : baseOpacity,
-			});
-		}
-	}, [baseOpacity, finding.category, ignoreHighlightsHidden, markRef]);
 	const enterIgnore = useCallback(
 		() => onIgnoreHoverChange(true),
 		[onIgnoreHoverChange]
@@ -78,52 +72,85 @@ function PdfHighlight({
 		[finding.id, onSelectFinding]
 	);
 	const targetStyle = {
-		...style,
 		fontFamily: "Inter, sans-serif",
-		fontSize: `${textSize}px`,
-		lineHeight: `${textSize}px`,
-		transform: "scaleY(0.86)",
-		transformOrigin: "top left",
 	};
 	const targetClassName =
-		"pointer-events-auto absolute overflow-visible whitespace-nowrap border-0 bg-transparent p-0 text-transparent outline-none";
-
-	if (finding.category === "ignore") {
-		return (
-			<span
-				aria-hidden="true"
-				className={targetClassName}
-				data-finding-id={finding.id}
-				data-finding-interaction
-				onMouseEnter={enterIgnore}
-				onMouseLeave={leaveIgnore}
-				ref={setTarget}
-				style={targetStyle}
-			>
-				{segment.text}
-			</span>
-		);
-	}
+		"pointer-events-auto absolute select-none overflow-visible whitespace-nowrap border-0 bg-transparent p-0 text-transparent outline-none";
+	const preventSelection = useCallback(
+		(event: MouseEvent<HTMLSpanElement>) => event.preventDefault(),
+		[]
+	);
+	const markHostStyle = {
+		filter:
+			finding.category === "look" && selected
+				? "saturate(3.4) brightness(0.78) contrast(1.12)"
+				: "none",
+		opacity: finding.category === "ignore" && ignoreHighlightsHidden ? 0 : 1,
+		transition:
+			finding.category === "ignore" ? "opacity 150ms ease-out" : "none",
+	};
 
 	return (
-		<button
-			aria-label={`Show details for ${finding.title}`}
-			className={`cursor-pointer ${targetClassName}`}
-			data-finding-id={finding.id}
-			data-finding-interaction
-			onClick={select}
-			ref={setTarget}
-			style={targetStyle}
-			type="button"
-		>
-			{segment.text}
-		</button>
+		<>
+			<span className="contents" ref={setTarget}>
+				{segments.map((segment) => {
+					const textSize = Math.max(1, segment.rect.height * pageHeight);
+					const style = {
+						...targetStyle,
+						fontSize: `${textSize}px`,
+						height: `${segment.rect.height * 100}%`,
+						left: `${segment.rect.left * 100}%`,
+						lineHeight: `${textSize}px`,
+						top: `${segment.rect.top * 100}%`,
+						transform: `translateY(${textSize * 0.19}px) scaleX(0.94) scaleY(0.54)`,
+						transformOrigin: "top left",
+						width: `${segment.rect.width * 100}%`,
+					};
+					if (finding.category === "ignore") {
+						return (
+							<span
+								aria-hidden="true"
+								className={`cursor-default ${targetClassName}`}
+								key={segment.id}
+								onMouseDown={preventSelection}
+								onMouseEnter={enterIgnore}
+								onMouseLeave={leaveIgnore}
+								style={style}
+							>
+								{segment.text}
+							</span>
+						);
+					}
+					return (
+						<button
+							aria-label={`Show details for ${finding.title}`}
+							className={`cursor-pointer ${targetClassName}`}
+							data-finding-id={finding.id}
+							data-finding-interaction
+							key={segment.id}
+							onClick={select}
+							style={style}
+							type="button"
+						>
+							{segment.text}
+						</button>
+					);
+				})}
+			</span>
+			<span
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-0"
+				ref={setMarkHost}
+				style={markHostStyle}
+			/>
+		</>
 	);
 }
 
 interface PdfPageProps {
 	activeFindingId: string | null;
 	document: PDFDocumentProxy;
+	findingNumberById: ReadonlyMap<string, number>;
 	findings: ContractFinding[];
 	ignoreHighlightsHidden: boolean;
 	onIgnoreHoverChange: (hidden: boolean) => void;
@@ -138,6 +165,7 @@ interface PdfPageProps {
 export function PdfPage({
 	activeFindingId,
 	document,
+	findingNumberById,
 	findings,
 	ignoreHighlightsHidden,
 	onIgnoreHoverChange,
@@ -150,9 +178,6 @@ export function PdfPage({
 }: PdfPageProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [failed, setFailed] = useState(false);
-	const [highlightHost, setHighlightHost] = useState<HTMLDivElement | null>(
-		null
-	);
 	const [pageHeight, setPageHeight] = useState(0);
 	const segmentsById = new Map(
 		segments.map((segment) => [segment.id, segment])
@@ -244,46 +269,34 @@ export function PdfPage({
 				ref={canvasRef}
 				role="img"
 			/>
-			<div
-				className="pointer-events-none absolute inset-0"
-				ref={setHighlightHost}
-			>
+			<div className="pointer-events-none absolute inset-0">
 				{highlights.map(({ finding, segments: findingSegments }) => {
 					const reviewed = reviewedFindingIds.includes(finding.id);
 					const selected = activeFindingId === finding.id;
 					const [firstSegment] = findingSegments;
 					return (
-						<span className="group/highlight contents" key={finding.id}>
-							{findingSegments.map((segment) => {
-								const style = {
-									height: `${segment.rect.height * 100}%`,
-									left: `${segment.rect.left * 100}%`,
-									top: `${segment.rect.top * 100}%`,
-									width: `${segment.rect.width * 100}%`,
-								};
-								return showHighlights ? (
-									<PdfHighlight
-										finding={finding}
-										host={highlightHost}
-										ignoreHighlightsHidden={ignoreHighlightsHidden}
-										key={segment.id}
-										onIgnoreHoverChange={onIgnoreHoverChange}
-										onSelectFinding={onSelectFinding}
-										segment={segment}
-										selected={selected}
-										style={style}
-										textSize={Math.max(1, segment.rect.height * pageHeight)}
-									/>
-								) : null;
-							})}
+						<span className="contents" key={finding.id}>
+							{showHighlights ? (
+								<PdfHighlight
+									finding={finding}
+									ignoreHighlightsHidden={ignoreHighlightsHidden}
+									onIgnoreHoverChange={onIgnoreHoverChange}
+									onSelectFinding={onSelectFinding}
+									pageHeight={pageHeight}
+									segments={findingSegments}
+									selected={selected}
+								/>
+							) : null}
 							{showHighlights &&
 							finding.category === "look" &&
 							firstSegment.id === finding.segmentIds[0] ? (
 								<FindingNotice
 									className="absolute"
 									finding={finding}
+									findingNumber={findingNumberById.get(finding.id) ?? 0}
 									onSelect={onSelectFinding}
 									reviewed={reviewed}
+									selected={selected}
 									style={{
 										left: "calc(100% + 0.75rem)",
 										top: `${firstSegment.rect.top * 100}%`,
