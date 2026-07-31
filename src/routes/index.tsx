@@ -1,14 +1,27 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
+import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
+import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
+import { ReviewPanel } from "../components/pdf-review/review-panel";
+import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
-  return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-      <p className="mt-4 text-lg">
-        Edit <code>src/routes/index.tsx</code> to get started.
-      </p>
-    </div>
-  )
+	const queue = usePdfQueue();
+
+	return (
+		<main className="flex h-screen flex-col overflow-hidden bg-surface-primary text-white/80">
+			<header className="flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
+				<p className="truncate font-light text-sm">
+					{queue.selectedPdf?.name ?? "Document preview"}
+				</p>
+			</header>
+
+			<div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,45rem)_minmax(20rem,1fr)] xl:grid-cols-[16rem_minmax(0,45rem)_minmax(22rem,1fr)]">
+				<PdfSidebar queue={queue} />
+				<PdfViewer pdf={queue.selectedPdf} />
+				<ReviewPanel pdf={queue.selectedPdf} />
+			</div>
+		</main>
+	);
 }

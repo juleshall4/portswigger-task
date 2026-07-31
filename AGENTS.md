@@ -23,7 +23,7 @@ To help us get to know you better - your thinking, creativity, how you bring ide
 
 - For any file search or grep in the current git-indexed directory, use fff tools.
 - Prefer the simplest clean implementation that can be extended later.
-- Keep all components in clean, segregated files
+- Keep each component in its own clean, segregated file
 - Always refer to me as King Julian.
 - Avoid comments unless they are necessary.
 - Use Context7 when available and current library documentation is needed.
