@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import type { ContractFinding } from "./types";
 import {
 	getNextFindingId,
-	getNextUnapprovedFindingId,
 	getPreviousFindingId,
 	sortFindings,
 } from "./use-review-progress";
@@ -35,11 +34,6 @@ const ordered = [
 	finding("two", "look", ["p1-s2"]),
 	finding("three", "look", ["p1-s3"]),
 ];
-assert.equal(getNextUnapprovedFindingId(ordered, ["two"], "one"), "three");
-assert.equal(
-	getNextUnapprovedFindingId(ordered, ["one", "two"], "three"),
-	null
-);
 assert.equal(getNextFindingId(ordered, "one"), "two");
 assert.equal(getNextFindingId(ordered, "three"), "one");
 assert.equal(getNextFindingId([], null), null);

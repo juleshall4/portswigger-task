@@ -36,24 +36,6 @@ export function sortFindings(findings: ContractFinding[]) {
 		});
 }
 
-export function getNextUnapprovedFindingId(
-	findings: ContractFinding[],
-	completedIds: string[],
-	currentId: string
-) {
-	const currentIndex = findings.findIndex(
-		(finding) => finding.id === currentId
-	);
-	const completed = new Set(completedIds);
-	for (let offset = 1; offset < findings.length; offset += 1) {
-		const finding = findings[(currentIndex + offset) % findings.length];
-		if (finding && !completed.has(finding.id)) {
-			return finding.id;
-		}
-	}
-	return null;
-}
-
 export function getNextFindingId(
 	findings: ContractFinding[],
 	currentId: string | null
@@ -91,18 +73,18 @@ export function useReviewProgress(
 		() => sortFindings(analysis?.findings ?? []),
 		[analysis]
 	);
-	const [completedIds, setCompletedIds] = useState<string[]>([]);
 	const [loadedKey, setLoadedKey] = useState<string | null>(null);
 	const [notes, setNotes] = useState<Record<string, string>>({});
+	const [reviewedIds, setReviewedIds] = useState<string[]>([]);
 	const [storageError, setStorageError] = useState<string | null>(null);
 	const progressKey =
 		documentId && analysis ? `${documentId}:${analysis.revision}` : null;
 
 	useEffect(() => {
 		let cancelled = false;
-		setCompletedIds([]);
 		setLoadedKey(null);
 		setNotes({});
+		setReviewedIds([]);
 		setStorageError(null);
 
 		if (!(documentId && analysis)) {
@@ -117,9 +99,9 @@ export function useReviewProgress(
 					return;
 				}
 				const validIds = new Set(findings.map((finding) => finding.id));
-				setCompletedIds(
+				setReviewedIds(
 					saved?.revision === analysis.revision
-						? saved.completedIds.filter((id) => validIds.has(id))
+						? saved.reviewedIds.filter((id) => validIds.has(id))
 						: []
 				);
 				setNotes(
@@ -150,23 +132,23 @@ export function useReviewProgress(
 		writes.current = writes.current
 			.then(() =>
 				saveReviewProgress(documentId, {
-					completedIds,
 					notes,
+					reviewedIds,
 					revision: analysis.revision,
 				})
 			)
 			.then(() => setStorageError(null))
 			.catch(() => setStorageError("Review progress could not be saved."));
-	}, [analysis, completedIds, documentId, loadedKey, notes, progressKey]);
+	}, [analysis, documentId, loadedKey, notes, progressKey, reviewedIds]);
 
-	const toggleComplete = useCallback((findingId: string) => {
-		setCompletedIds((current) =>
+	const toggleReviewed = useCallback((findingId: string) => {
+		setReviewedIds((current) =>
 			current.includes(findingId)
 				? current.filter((id) => id !== findingId)
 				: [...current, findingId]
 		);
 	}, []);
-	const clearCompleted = useCallback(() => setCompletedIds([]), []);
+	const clearReviewed = useCallback(() => setReviewedIds([]), []);
 	const saveNote = useCallback((findingId: string, note: string) => {
 		setNotes((current) => {
 			if (!note) {
@@ -183,12 +165,12 @@ export function useReviewProgress(
 
 	return {
 		allFindings: analysis?.findings ?? [],
-		clearCompleted,
-		completedIds,
+		clearReviewed,
 		findings,
 		notes,
+		reviewedIds,
 		saveNote,
 		storageError,
-		toggleComplete,
+		toggleReviewed,
 	};
 }

@@ -10,28 +10,30 @@ interface PdfSidebarProps {
 }
 
 export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
-	const [completedOpen, setCompletedOpen] = useState(false);
+	const [archivedOpen, setArchivedOpen] = useState(false);
 	const [inReviewOpen, setInReviewOpen] = useState(true);
-	const toggleCompleted = useCallback(() => {
-		setCompletedOpen((open) => !open);
+	const toggleArchived = useCallback(() => {
+		setArchivedOpen((open) => !open);
 	}, []);
 	const toggleInReview = useCallback(() => {
 		setInReviewOpen((open) => !open);
 	}, []);
 	const groups = [
 		{
-			archiveName: "in-review-documents.zip",
-			label: "In Review",
+			archiveName: "review-queue-documents.zip",
+			canExport: true,
+			label: "Active",
 			onToggle: toggleInReview,
 			open: inReviewOpen,
 			pdfs: queue.pdfs.filter((pdf) => pdf.status === "active"),
 			status: "active",
 		},
 		{
-			archiveName: "completed-documents.zip",
-			label: "Completed",
-			onToggle: toggleCompleted,
-			open: completedOpen,
+			archiveName: "archived-documents.zip",
+			canExport: false,
+			label: "Archived",
+			onToggle: toggleArchived,
+			open: archivedOpen,
 			pdfs: queue.pdfs.filter((pdf) => pdf.status === "completed"),
 			status: "completed",
 		},
@@ -81,6 +83,7 @@ export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 							>
 								<PdfGroupHeader
 									archiveName={group.archiveName}
+									canExport={group.canExport}
 									label={group.label}
 									onToggle={group.onToggle}
 									open={group.open}

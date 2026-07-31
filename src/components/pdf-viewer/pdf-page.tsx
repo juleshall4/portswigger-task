@@ -7,21 +7,15 @@ import {
 	useState,
 } from "react";
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
-import { FindingCard } from "./finding-card";
 import { FindingNotice } from "./finding-notice";
 
 interface PdfPageProps {
 	activeFindingId: string | null;
-	completedFindingIds: string[];
 	document: PDFDocumentProxy;
-	findingNotes: Record<string, string>;
 	findings: ContractFinding[];
-	onApproveFinding: (findingId: string) => void;
-	onNextFinding: () => void;
-	onPreviousFinding: () => void;
-	onSaveFindingNote: (findingId: string, note: string) => void;
-	onSelectFinding: (findingId: string) => void;
+	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
 	pageNumber: number;
+	reviewedFindingIds: string[];
 	segments: TextSegment[];
 	showHighlights: boolean;
 	zoom: number;
@@ -35,16 +29,11 @@ const highlightClass = {
 
 export function PdfPage({
 	activeFindingId,
-	completedFindingIds,
 	document,
-	findingNotes,
 	findings,
-	onApproveFinding,
-	onNextFinding,
-	onPreviousFinding,
-	onSaveFindingNote,
 	onSelectFinding,
 	pageNumber,
+	reviewedFindingIds,
 	segments,
 	showHighlights,
 	zoom,
@@ -66,7 +55,7 @@ export function PdfPage({
 		(event: MouseEvent<HTMLButtonElement>) => {
 			const { findingId } = event.currentTarget.dataset;
 			if (findingId) {
-				onSelectFinding(findingId);
+				onSelectFinding(findingId, event.currentTarget);
 			}
 		},
 		[onSelectFinding]
@@ -139,13 +128,10 @@ export function PdfPage({
 			/>
 			<div className="pointer-events-none absolute inset-0">
 				{highlights.map(({ finding, segments: findingSegments }) => {
-					const completed = completedFindingIds.includes(finding.id);
+					const reviewed = reviewedFindingIds.includes(finding.id);
 					const selected = activeFindingId === finding.id;
 					const [firstSegment] = findingSegments;
 					let lookClass: string = highlightClass.look;
-					if (completed) {
-						lookClass = "bg-emerald-300/25 ring-emerald-400/30";
-					}
 					if (selected) {
 						lookClass = highlightClass.selectedLook;
 					}
@@ -184,33 +170,16 @@ export function PdfPage({
 							{showHighlights &&
 							finding.category === "look" &&
 							firstSegment.id === finding.segmentIds[0] ? (
-								<>
-									<FindingNotice
-										className="absolute"
-										completed={completed}
-										finding={finding}
-										onSelect={onSelectFinding}
-										style={{
-											left: "calc(100% + 0.75rem)",
-											top: `${firstSegment.rect.top * 100}%`,
-										}}
-									/>
-									{selected ? (
-										<FindingCard
-											completed={completed}
-											finding={finding}
-											note={findingNotes[finding.id] ?? ""}
-											onApprove={onApproveFinding}
-											onNext={onNextFinding}
-											onPrevious={onPreviousFinding}
-											onSaveNote={onSaveFindingNote}
-											style={{
-												left: "calc(100% + 2.5rem)",
-												top: `${firstSegment.rect.top * 100}%`,
-											}}
-										/>
-									) : null}
-								</>
+								<FindingNotice
+									className="absolute"
+									finding={finding}
+									onSelect={onSelectFinding}
+									reviewed={reviewed}
+									style={{
+										left: "calc(100% + 0.75rem)",
+										top: `${firstSegment.rect.top * 100}%`,
+									}}
+								/>
 							) : null}
 						</span>
 					);

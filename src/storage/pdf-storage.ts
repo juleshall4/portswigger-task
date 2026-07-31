@@ -227,8 +227,8 @@ export async function loadReviewProgress(documentId: string) {
 			: {};
 
 	return {
-		completedIds: ids.filter((id): id is string => typeof id === "string"),
 		notes,
+		reviewedIds: ids.filter((id): id is string => typeof id === "string"),
 		revision: progress.revision,
 	};
 }

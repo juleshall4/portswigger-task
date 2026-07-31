@@ -153,8 +153,8 @@ function Home() {
 									<RiMarkPenFill aria-hidden="true" className="size-4" />
 								</button>
 								<ReviewButton
-									disabled={progress.completedIds.length === 0}
-									onReset={progress.clearCompleted}
+									disabled={progress.reviewedIds.length === 0}
+									onReset={progress.clearReviewed}
 								/>
 							</>
 						) : null}
@@ -176,16 +176,14 @@ function Home() {
 					/>
 				</header>
 				<PdfViewer
-					completedFindingIds={progress.completedIds}
 					findingNotes={progress.notes}
 					findings={progress.allFindings}
-					hasReview={Boolean(review.analysis)}
 					onSaveFindingNote={progress.saveNote}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
-					onToggleFinding={progress.toggleComplete}
 					pdf={selectedPdf ?? null}
 					progressError={progressError ?? null}
+					reviewedFindingIds={progress.reviewedIds}
 					reviewFindings={progress.findings}
 					setZoomTarget={setZoomTarget}
 					showHighlights={highlightsVisible}

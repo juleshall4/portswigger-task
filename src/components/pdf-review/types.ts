@@ -32,8 +32,8 @@ export interface ContractAnalysis {
 }
 
 export interface ReviewProgress {
-	completedIds: string[];
 	notes: Record<string, string>;
+	reviewedIds: string[];
 	revision: string;
 }
 

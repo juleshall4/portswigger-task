@@ -1,6 +1,6 @@
 import {
+	RiArchiveLine,
 	RiCheckboxBlankCircleLine,
-	RiCheckboxCircleLine,
 	RiDeleteBinLine,
 	RiLoader4Line,
 } from "@remixicon/react";
@@ -48,21 +48,21 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 					<button
 						aria-label={
 							pdf.status === "active"
-								? `Mark ${pdf.name} completed`
-								: `Move ${pdf.name} back to active`
+								? `Archive ${pdf.name}`
+								: `Move ${pdf.name} back to review queue`
 						}
 						className="icon-tooltip absolute top-0.5 right-8 flex size-7 cursor-pointer items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
 						data-pdf-action="move"
 						data-pdf-id={pdf.id}
 						data-pdf-status={pdf.status === "active" ? "completed" : "active"}
 						data-tooltip={
-							pdf.status === "active" ? "Mark complete" : "Move to active"
+							pdf.status === "active" ? "Archive" : "Move to review queue"
 						}
 						onClick={queue.handlePdfAction}
 						type="button"
 					>
 						{pdf.status === "active" ? (
-							<RiCheckboxCircleLine aria-hidden="true" className="size-4" />
+							<RiArchiveLine aria-hidden="true" className="size-4" />
 						) : (
 							<RiCheckboxBlankCircleLine
 								aria-hidden="true"

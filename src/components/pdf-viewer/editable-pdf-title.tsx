@@ -44,10 +44,11 @@ export function EditablePdfTitle({
 	return (
 		<input
 			aria-label="Document title"
-			className="min-w-0 max-w-[50%] cursor-pointer truncate rounded px-2 py-1 text-center font-light text-sm outline-none hover:bg-white/4 focus:bg-white/6 focus:ring-1 focus:ring-white/15"
+			className="max-w-[calc(100vw-14rem)] cursor-pointer rounded px-2 py-1 text-center font-bold text-sm outline-none hover:bg-white/4 focus:bg-white/6 focus:ring-1 focus:ring-white/15"
 			onBlur={save}
 			onChange={change}
 			onKeyDown={handleKeyDown}
+			size={Math.max(value.length, 1)}
 			spellCheck={false}
 			value={value}
 		/>
