@@ -1,10 +1,8 @@
 export type FindingCategory =
 	| "boilerplate"
 	| "commercial"
-	| "missing"
-	| "review";
-
-export type FindingSeverity = "high" | "low" | "medium";
+	| "common_variation"
+	| "attention";
 
 export interface TextSegment {
 	id: string;
@@ -25,18 +23,14 @@ export interface ContractPage {
 
 export interface ContractFinding {
 	category: FindingCategory;
-	explanation: string;
 	id: string;
 	quote: string;
 	segmentIds: string[];
-	severity: FindingSeverity;
-	suggestion: string;
 	title: string;
 }
 
 export interface ContractAnalysis {
 	findings: ContractFinding[];
-	summary: string;
 }
 
 export type AnalysisStatus =
@@ -44,4 +38,5 @@ export type AnalysisStatus =
 	| "complete"
 	| "error"
 	| "extracting"
-	| "idle";
+	| "idle"
+	| "ready";

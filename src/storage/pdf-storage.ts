@@ -1,16 +1,19 @@
 import type { QueuedPdf } from "../components/pdf-queue/types";
-import type { ContractAnalysis } from "../components/pdf-review/types";
+import type {
+	ContractAnalysis,
+	FindingCategory,
+} from "../components/pdf-review/types";
 
 const DATABASE_NAME = "portswigger-contract-review";
 const DATABASE_VERSION = 1;
-const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v1";
+const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v4";
 
 interface StoredPdf extends Omit<QueuedPdf, "url"> {
 	position: number;
 }
 
 interface StoredAnalysis {
-	analysis: ContractAnalysis;
+	analysis: unknown;
 	key: string;
 }
 
@@ -85,39 +88,96 @@ export async function replaceStoredPdfs(pdfs: QueuedPdf[]) {
 	await transactionComplete(transaction);
 }
 
-function analysisKey(contentHash: string) {
-	return `${ANALYSIS_VERSION}:${contentHash}`;
+function analysisKey(documentId: string) {
+	return `${ANALYSIS_VERSION}:${documentId}`;
 }
 
-export async function loadStoredAnalysis(contentHash: string) {
-	const database = await openDatabase();
-	const transaction = database.transaction("analyses", "readonly");
-	const record = await readRequest(
-		transaction
-			.objectStore("analyses")
-			.get(analysisKey(contentHash)) as IDBRequest<StoredAnalysis | undefined>
-	);
-
+function normalizeCategory(value: unknown): FindingCategory | null {
+	if (value === "review" || value === "missing") {
+		return "attention";
+	}
 	if (
-		!record ||
-		typeof record.analysis?.summary !== "string" ||
-		!Array.isArray(record.analysis.findings)
+		value === "attention" ||
+		value === "boilerplate" ||
+		value === "commercial" ||
+		value === "common_variation"
 	) {
+		return value;
+	}
+	return null;
+}
+
+function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
+	if (!(value && typeof value === "object" && "findings" in value)) {
 		return null;
 	}
 
-	return record.analysis;
+	const { findings } = value as { findings?: unknown };
+	if (!Array.isArray(findings)) {
+		return null;
+	}
+
+	const normalized = findings.flatMap((rawFinding) => {
+		if (!(rawFinding && typeof rawFinding === "object")) {
+			return [];
+		}
+
+		const finding = rawFinding as {
+			category?: unknown;
+			id?: unknown;
+			quote?: unknown;
+			segmentIds?: unknown;
+			title?: unknown;
+		};
+		const category = normalizeCategory(finding.category);
+
+		if (
+			!(
+				category &&
+				typeof finding.id === "string" &&
+				typeof finding.quote === "string" &&
+				Array.isArray(finding.segmentIds) &&
+				finding.segmentIds.every((id) => typeof id === "string") &&
+				typeof finding.title === "string"
+			)
+		) {
+			return [];
+		}
+
+		return [
+			{
+				category,
+				id: finding.id,
+				quote: finding.quote,
+				segmentIds: finding.segmentIds,
+				title: finding.title,
+			},
+		];
+	});
+
+	return { findings: normalized };
+}
+
+export async function loadStoredAnalysis(documentId: string) {
+	const database = await openDatabase();
+	const transaction = database.transaction("analyses", "readonly");
+	const store = transaction.objectStore("analyses");
+	const record = await readRequest(
+		store.get(analysisKey(documentId)) as IDBRequest<StoredAnalysis | undefined>
+	);
+
+	return normalizeStoredAnalysis(record?.analysis);
 }
 
 export async function saveStoredAnalysis(
-	contentHash: string,
+	documentId: string,
 	analysis: ContractAnalysis
 ) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readwrite");
 	transaction.objectStore("analyses").put({
 		analysis,
-		key: analysisKey(contentHash),
+		key: analysisKey(documentId),
 	} satisfies StoredAnalysis);
 	await transactionComplete(transaction);
 }

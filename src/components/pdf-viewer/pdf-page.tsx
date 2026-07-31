@@ -10,10 +10,10 @@ interface PdfPageProps {
 }
 
 const highlightClass = {
-	boilerplate: "bg-slate-400/20 ring-slate-400/30",
-	commercial: "bg-sky-400/25 ring-sky-400/40",
-	missing: "bg-transparent ring-transparent",
-	review: "bg-amber-400/30 ring-amber-400/50",
+	attention: "bg-amber-300/35 ring-amber-400/40",
+	boilerplate: "bg-slate-300/70 ring-slate-400/15",
+	commercial: "bg-violet-300/30 ring-violet-400/35",
+	common_variation: "bg-sky-300/30 ring-sky-400/35",
 } as const;
 
 export function PdfPage({
@@ -27,12 +27,14 @@ export function PdfPage({
 	const segmentsById = new Map(
 		segments.map((segment) => [segment.id, segment])
 	);
-	const highlights = findings.flatMap((finding) =>
-		finding.segmentIds
-			.map((id) => segmentsById.get(id))
-			.filter((segment): segment is TextSegment => Boolean(segment))
-			.map((segment) => ({ finding, segment }))
-	);
+	const highlights = findings
+		.map((finding) => ({
+			finding,
+			segments: finding.segmentIds
+				.map((id) => segmentsById.get(id))
+				.filter((segment): segment is TextSegment => Boolean(segment)),
+		}))
+		.filter((highlight) => highlight.segments.length);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -94,17 +96,21 @@ export function PdfPage({
 				role="img"
 			/>
 			<div aria-hidden="true" className="pointer-events-none absolute inset-0">
-				{highlights.map(({ finding, segment }) => (
-					<span
-						className={`absolute rounded-sm ring-1 ${highlightClass[finding.category]}`}
-						key={`${finding.id}-${segment.id}`}
-						style={{
-							height: `${segment.rect.height * 100}%`,
-							left: `${segment.rect.left * 100}%`,
-							top: `${segment.rect.top * 100}%`,
-							width: `${segment.rect.width * 100}%`,
-						}}
-					/>
+				{highlights.map(({ finding, segments: findingSegments }) => (
+					<span className="group/highlight contents" key={finding.id}>
+						{findingSegments.map((segment) => (
+							<span
+								className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass[finding.category]}`}
+								key={segment.id}
+								style={{
+									height: `${segment.rect.height * 100}%`,
+									left: `${segment.rect.left * 100}%`,
+									top: `${segment.rect.top * 100}%`,
+									width: `${segment.rect.width * 100}%`,
+								}}
+							/>
+						))}
+					</span>
 				))}
 			</div>
 		</div>

@@ -38,7 +38,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			return;
 		}
 
-		saveStoredAnalysis(pdf.contentHash, analysis)
+		saveStoredAnalysis(pdf.id, analysis)
 			.then(() => setStorageError(null))
 			.catch(() => setStorageError("This review could not be saved locally."));
 	}, [analysis, pdf]);
@@ -57,13 +57,11 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			setStatus("analyzing");
 
 			try {
-				const storedAnalysis = await loadStoredAnalysis(pdf.contentHash).catch(
-					() => {
-						throw new Error(
-							"Local storage is unavailable. Analysis was stopped before making a paid request."
-						);
-					}
-				);
+				const storedAnalysis = await loadStoredAnalysis(pdf.id).catch(() => {
+					throw new Error(
+						"Local storage is unavailable. Analysis was stopped before making a paid request."
+					);
+				});
 
 				if (storedAnalysis) {
 					if (requestId.current === currentRequest) {
@@ -74,7 +72,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 					return;
 				}
 
-				let pending = pendingAnalyses.get(pdf.contentHash);
+				let pending = pendingAnalyses.get(pdf.id);
 				if (!pending) {
 					pending = analyzeContract({
 						data: {
@@ -86,7 +84,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 						},
 					}).then(async (freshAnalysis) => {
 						try {
-							await saveStoredAnalysis(pdf.contentHash, freshAnalysis);
+							await saveStoredAnalysis(pdf.id, freshAnalysis);
 							return { analysis: freshAnalysis, storageError: null };
 						} catch {
 							return {
@@ -95,11 +93,11 @@ export function useContractReview(pdf: QueuedPdf | null) {
 							};
 						}
 					});
-					pendingAnalyses.set(pdf.contentHash, pending);
+					pendingAnalyses.set(pdf.id, pending);
 				}
 
 				const result = await pending.finally(() =>
-					pendingAnalyses.delete(pdf.contentHash)
+					pendingAnalyses.delete(pdf.id)
 				);
 
 				if (requestId.current === currentRequest) {
@@ -125,6 +123,10 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			run(pages.current);
 		}
 	}, [run]);
+	const prepare = useCallback((nextPages: ContractPage[]) => {
+		pages.current = nextPages;
+		setStatus("ready");
+	}, []);
 
 	const failExtraction = useCallback((message: string) => {
 		setError(message);
@@ -136,8 +138,9 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		cached,
 		error,
 		failExtraction,
+		prepare,
 		retry,
-		run,
+		start: retry,
 		status,
 		storageError,
 	};

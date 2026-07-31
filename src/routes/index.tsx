@@ -24,7 +24,7 @@ function Home() {
 				<PdfViewer
 					findings={review.analysis?.findings ?? []}
 					onTextError={review.failExtraction}
-					onTextReady={review.run}
+					onTextReady={review.prepare}
 					pdf={queue.selectedPdf}
 				/>
 				<ReviewPanel pdf={queue.selectedPdf} review={review} />
