@@ -1,5 +1,8 @@
+import type { LenisOptions } from "lenis";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import "lenis/dist/lenis.css";
+import { ReactLenis } from "lenis/react";
 import { useEffect, useState } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import { PdfPage } from "./pdf-page";
@@ -7,6 +10,13 @@ import { PdfPage } from "./pdf-page";
 interface PdfViewerProps {
 	pdf: QueuedPdf | null;
 }
+
+const smoothScrollOptions = {
+	autoRaf: true,
+	lerp: 0.2,
+	overscroll: true,
+	smoothWheel: true,
+} satisfies LenisOptions;
 
 export function PdfViewer({ pdf }: PdfViewerProps) {
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
@@ -81,7 +91,10 @@ export function PdfViewer({ pdf }: PdfViewerProps) {
 	}
 
 	return (
-		<section className="min-h-0 min-w-0 overflow-y-auto bg-surface-primary px-6 py-8">
+		<ReactLenis
+			className="min-h-0 min-w-0 overflow-y-auto bg-surface-primary px-6 py-8"
+			options={smoothScrollOptions}
+		>
 			{document ? (
 				<div className="mx-auto flex max-w-[42rem] flex-col items-center gap-6">
 					{/* ponytail: eager rendering suits short contracts; virtualize if large PDFs become common */}
@@ -101,6 +114,6 @@ export function PdfViewer({ pdf }: PdfViewerProps) {
 					Loading PDF…
 				</div>
 			)}
-		</section>
+		</ReactLenis>
 	);
 }
