@@ -2,10 +2,11 @@ import type { QueuedPdf } from "../components/pdf-queue/types";
 import type {
 	ContractAnalysis,
 	FindingCategory,
+	ReviewProgress,
 } from "../components/pdf-review/types";
 
 const DATABASE_NAME = "portswigger-contract-review";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 3;
 const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v4";
 
 interface StoredPdf extends Omit<QueuedPdf, "url"> {
@@ -30,6 +31,9 @@ function openDatabase() {
 			}
 			if (!database.objectStoreNames.contains("analyses")) {
 				database.createObjectStore("analyses", { keyPath: "key" });
+			}
+			if (!database.objectStoreNames.contains("progress")) {
+				database.createObjectStore("progress", { keyPath: "documentId" });
 			}
 		};
 		request.onerror = () => reject(request.error);
@@ -93,16 +97,18 @@ function analysisKey(documentId: string) {
 }
 
 function normalizeCategory(value: unknown): FindingCategory | null {
-	if (value === "review" || value === "missing") {
-		return "attention";
+	if (value === "ignore" || value === "boilerplate") {
+		return "ignore";
 	}
 	if (
+		value === "look" ||
+		value === "review" ||
+		value === "missing" ||
 		value === "attention" ||
-		value === "boilerplate" ||
 		value === "commercial" ||
 		value === "common_variation"
 	) {
-		return value;
+		return "look";
 	}
 	return null;
 }
@@ -155,7 +161,12 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 		];
 	});
 
-	return { findings: normalized };
+	const revision =
+		"revision" in value && typeof value.revision === "string"
+			? value.revision
+			: "legacy";
+
+	return { findings: normalized, revision };
 }
 
 export async function loadStoredAnalysis(documentId: string) {
@@ -179,5 +190,41 @@ export async function saveStoredAnalysis(
 		analysis,
 		key: analysisKey(documentId),
 	} satisfies StoredAnalysis);
+	await transactionComplete(transaction);
+}
+
+export async function loadReviewProgress(documentId: string) {
+	const database = await openDatabase();
+	const transaction = database.transaction("progress", "readonly");
+	const value = await readRequest(
+		transaction.objectStore("progress").get(documentId) as IDBRequest<unknown>
+	);
+	if (!(value && typeof value === "object" && "revision" in value)) {
+		return null;
+	}
+
+	const progress = value as {
+		completedIds?: unknown;
+		reviewedIds?: unknown;
+		revision?: unknown;
+	};
+	const ids = progress.completedIds ?? progress.reviewedIds;
+	if (!(typeof progress.revision === "string" && Array.isArray(ids))) {
+		return null;
+	}
+
+	return {
+		completedIds: ids.filter((id): id is string => typeof id === "string"),
+		revision: progress.revision,
+	};
+}
+
+export async function saveReviewProgress(
+	documentId: string,
+	progress: ReviewProgress
+) {
+	const database = await openDatabase();
+	const transaction = database.transaction("progress", "readwrite");
+	transaction.objectStore("progress").put({ documentId, ...progress });
 	await transactionComplete(transaction);
 }

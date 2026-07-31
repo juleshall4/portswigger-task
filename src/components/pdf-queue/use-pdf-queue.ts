@@ -1,7 +1,6 @@
 import {
 	type ChangeEvent,
 	type DragEvent,
-	type FormEvent,
 	type MouseEvent,
 	useCallback,
 	useEffect,
@@ -19,9 +18,6 @@ export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
 	const storageWrites = useRef(Promise.resolve());
 	const [pdfs, setPdfs] = useState<QueuedPdf[]>([]);
-	const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-	const [renameValue, setRenameValue] = useState("");
-	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [storageError, setStorageError] = useState<string | null>(null);
 	const [storageReady, setStorageReady] = useState(false);
@@ -126,17 +122,9 @@ export function usePdfQueue() {
 		const id = event.currentTarget.dataset.pdfId ?? null;
 
 		setSelectedId(id);
-		setOpenMenuId(null);
 		setPdfs((current) =>
 			current.map((pdf) => (pdf.id === id ? { ...pdf, unread: false } : pdf))
 		);
-	}, []);
-
-	const togglePdfMenu = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-		const id = event.currentTarget.dataset.pdfId ?? null;
-
-		setOpenMenuId((current) => (current === id ? null : id));
-		setRenamingId(null);
 	}, []);
 
 	const handlePdfAction = useCallback(
@@ -149,18 +137,6 @@ export function usePdfQueue() {
 
 			if (!id) {
 				return;
-			}
-
-			if (action === "rename") {
-				setRenameValue(pdfs.find((pdf) => pdf.id === id)?.name ?? "");
-				setRenamingId(id);
-				return;
-			}
-
-			if (action === "unread") {
-				setPdfs((current) =>
-					current.map((pdf) => (pdf.id === id ? { ...pdf, unread: true } : pdf))
-				);
 			}
 
 			if (
@@ -185,34 +161,8 @@ export function usePdfQueue() {
 					setSelectedId(remainingPdfs[0]?.id ?? null);
 				}
 			}
-
-			setOpenMenuId(null);
 		},
 		[pdfs, selectedId]
-	);
-
-	const updateRenameValue = useCallback(
-		(event: ChangeEvent<HTMLInputElement>) => {
-			setRenameValue(event.target.value);
-		},
-		[]
-	);
-
-	const saveRename = useCallback(
-		(event: FormEvent<HTMLFormElement>) => {
-			event.preventDefault();
-
-			const name = renameValue.trim();
-
-			if (name && renamingId) {
-				setPdfs((current) =>
-					current.map((pdf) => (pdf.id === renamingId ? { ...pdf, name } : pdf))
-				);
-				setOpenMenuId(null);
-				setRenamingId(null);
-			}
-		},
-		[renameValue, renamingId]
 	);
 
 	const startPdfDrag = useCallback((event: DragEvent<HTMLButtonElement>) => {
@@ -245,17 +195,11 @@ export function usePdfQueue() {
 		allowPdfDrop,
 		dropPdf,
 		handlePdfAction,
-		openMenuId,
 		pdfs,
-		renameValue,
-		renamingId,
-		saveRename,
 		selectedId,
 		selectedPdf,
 		selectPdf,
 		startPdfDrag,
 		storageError,
-		togglePdfMenu,
-		updateRenameValue,
 	};
 }

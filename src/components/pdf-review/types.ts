@@ -1,8 +1,4 @@
-export type FindingCategory =
-	| "boilerplate"
-	| "commercial"
-	| "common_variation"
-	| "attention";
+export type FindingCategory = "ignore" | "look";
 
 export interface TextSegment {
 	id: string;
@@ -31,6 +27,12 @@ export interface ContractFinding {
 
 export interface ContractAnalysis {
 	findings: ContractFinding[];
+	revision: string;
+}
+
+export interface ReviewProgress {
+	completedIds: string[];
+	revision: string;
 }
 
 export type AnalysisStatus =

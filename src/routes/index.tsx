@@ -1,33 +1,63 @@
+import { RiSidebarFoldLine, RiSidebarUnfoldLine } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
 import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
-import { ReviewPanel } from "../components/pdf-review/review-panel";
+import { ReviewButton } from "../components/pdf-review/review-panel";
 import { useContractReview } from "../components/pdf-review/use-contract-review";
+import { useReviewProgress } from "../components/pdf-review/use-review-progress";
 import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
 
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
+	const [sidebarOpen, setSidebarOpen] = useState(true);
 	const queue = usePdfQueue();
-	const review = useContractReview(queue.selectedPdf);
+	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
+	const review = useContractReview(selectedPdf ?? null);
+	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
+	const toggleSidebar = useCallback(() => {
+		setSidebarOpen((open) => !open);
+	}, []);
 
 	return (
 		<main className="flex h-screen flex-col overflow-hidden bg-surface-primary text-white/80">
-			<header className="flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
+			<header className="relative flex h-14 shrink-0 items-center border-b border-white/10 border-[0.5px] justify-center bg-surface-tertiary px-5 text-center">
+				<button
+					aria-controls="pdf-sidebar"
+					aria-expanded={sidebarOpen}
+					aria-label={sidebarOpen ? "Collapse PDF sidebar" : "Open PDF sidebar"}
+					className="absolute left-3 rounded-md p-2 text-white/55 transition hover:bg-white/5 hover:text-white"
+					onClick={toggleSidebar}
+					type="button"
+				>
+					{sidebarOpen ? (
+						<RiSidebarFoldLine aria-hidden="true" className="size-4" />
+					) : (
+						<RiSidebarUnfoldLine aria-hidden="true" className="size-4" />
+					)}
+				</button>
 				<p className="truncate font-light text-sm">
-					{queue.selectedPdf?.name ?? "Document preview"}
+					{selectedPdf?.name ?? "Document preview"}
 				</p>
+				{selectedPdf ? <ReviewButton review={review} /> : null}
 			</header>
 
-			<div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,45rem)_minmax(20rem,1fr)] xl:grid-cols-[16rem_minmax(0,45rem)_minmax(22rem,1fr)]">
+			<div
+				className={`grid min-h-0 flex-1 transition-[grid-template-columns] duration-200 ${sidebarOpen ? "grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-[0_minmax(0,1fr)]"}`}
+			>
 				<PdfSidebar queue={queue} />
 				<PdfViewer
+					completedFindingIds={progress.completedIds}
 					findings={review.analysis?.findings ?? []}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
-					pdf={queue.selectedPdf}
+					onToggleFinding={progress.toggleComplete}
+					pdf={selectedPdf ?? null}
+					progressError={
+						progress.storageError ?? review.storageError ?? review.error
+					}
 				/>
-				<ReviewPanel pdf={queue.selectedPdf} review={review} />
 			</div>
 		</main>
 	);

@@ -6,14 +6,18 @@ import { ReactLenis } from "lenis/react";
 import { useEffect, useState } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
+import { FindingNotice } from "./finding-notice";
 import { PdfPage } from "./pdf-page";
 import { createTextSegments } from "./text-segments";
 
 interface PdfViewerProps {
+	completedFindingIds: string[];
 	findings: ContractFinding[];
 	onTextError: (message: string) => void;
 	onTextReady: (pages: ContractPage[]) => void;
+	onToggleFinding: (findingId: string) => void;
 	pdf: QueuedPdf | null;
+	progressError: string | null;
 }
 
 const smoothScrollOptions = {
@@ -24,10 +28,13 @@ const smoothScrollOptions = {
 } satisfies LenisOptions;
 
 export function PdfViewer({
+	completedFindingIds,
 	findings,
+	onToggleFinding,
 	onTextError,
 	onTextReady,
 	pdf,
+	progressError,
 }: PdfViewerProps) {
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -122,35 +129,70 @@ export function PdfViewer({
 		);
 	}
 
+	const reviewFindings = findings.filter(
+		(finding) => finding.category === "look"
+	);
+	const documentFindings = reviewFindings.filter(
+		(finding) => finding.segmentIds.length === 0
+	);
+
 	return (
-		<ReactLenis
-			className="min-h-0 min-w-0 overflow-y-auto bg-surface-primary px-6 py-8"
-			options={smoothScrollOptions}
-		>
-			{document ? (
-				<div className="mx-auto flex max-w-[42rem] flex-col items-center gap-6">
-					{/* ponytail: eager rendering suits short contracts; virtualize if large PDFs become common */}
-					{Array.from(
-						{ length: document.numPages },
-						(_, index) => index + 1
-					).map((pageNumber) => (
-						<PdfPage
-							document={document}
-							findings={findings}
-							key={pageNumber}
-							pageNumber={pageNumber}
-							segments={
-								pages.find((page) => page.pageNumber === pageNumber)
-									?.segments ?? []
-							}
+		<section className="relative min-h-0 min-w-0">
+			<ReactLenis
+				className="h-full overflow-y-auto bg-surface-primary px-6 py-8"
+				options={smoothScrollOptions}
+			>
+				{document ? (
+					<div className="flex w-full flex-col items-center gap-6">
+						{/* ponytail: eager rendering suits short contracts; virtualize if large PDFs become common */}
+						{Array.from(
+							{ length: document.numPages },
+							(_, index) => index + 1
+						).map((pageNumber) => (
+							<PdfPage
+								completedFindingIds={completedFindingIds}
+								document={document}
+								findings={findings}
+								key={pageNumber}
+								onToggleFinding={onToggleFinding}
+								pageNumber={pageNumber}
+								segments={
+									pages.find((page) => page.pageNumber === pageNumber)
+										?.segments ?? []
+								}
+							/>
+						))}
+					</div>
+				) : (
+					<div className="flex h-full items-center justify-center text-sm text-white/45">
+						Loading PDF…
+					</div>
+				)}
+			</ReactLenis>
+			{documentFindings.length ? (
+				<div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
+					{documentFindings.map((finding) => (
+						<FindingNotice
+							className="relative"
+							completed={completedFindingIds.includes(finding.id)}
+							finding={finding}
+							key={finding.id}
+							onToggle={onToggleFinding}
+							opensLeft
 						/>
 					))}
 				</div>
-			) : (
-				<div className="flex h-full items-center justify-center text-sm text-white/45">
-					Loading PDF…
+			) : null}
+			{reviewFindings.length ? (
+				<div className="absolute right-4 bottom-4 rounded-full border border-white/10 bg-surface-tertiary/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
+					{completedFindingIds.length} of {reviewFindings.length} reviewed
 				</div>
-			)}
-		</ReactLenis>
+			) : null}
+			{progressError ? (
+				<p className="absolute right-4 bottom-14 rounded-md bg-red-950 px-3 py-2 text-red-200 text-xs shadow-lg">
+					{progressError}
+				</p>
+			) : null}
+		</section>
 	);
 }

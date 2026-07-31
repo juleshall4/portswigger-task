@@ -1,24 +1,27 @@
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { useEffect, useRef, useState } from "react";
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import { FindingNotice } from "./finding-notice";
 
 interface PdfPageProps {
+	completedFindingIds: string[];
 	document: PDFDocumentProxy;
 	findings: ContractFinding[];
+	onToggleFinding: (findingId: string) => void;
 	pageNumber: number;
 	segments: TextSegment[];
 }
 
 const highlightClass = {
-	attention: "bg-amber-300/35 ring-amber-400/40",
-	boilerplate: "bg-slate-300/70 ring-slate-400/15",
-	commercial: "bg-violet-300/30 ring-violet-400/35",
-	common_variation: "bg-sky-300/30 ring-sky-400/35",
+	ignore: "bg-slate-300/70 ring-slate-400/15",
+	look: "bg-amber-300/35 ring-amber-400/40",
 } as const;
 
 export function PdfPage({
+	completedFindingIds,
 	document,
 	findings,
+	onToggleFinding,
 	pageNumber,
 	segments,
 }: PdfPageProps) {
@@ -81,37 +84,55 @@ export function PdfPage({
 
 	if (failed) {
 		return (
-			<div className="flex aspect-[3/4] w-full max-w-4xl items-center justify-center bg-white/5 text-sm text-white/45">
+			<div className="flex aspect-[3/4] w-full max-w-[42rem] items-center justify-center bg-white/5 text-sm text-white/45">
 				Page {pageNumber} could not be rendered.
 			</div>
 		);
 	}
 
 	return (
-		<div className="relative w-full max-w-4xl bg-white shadow-xl">
+		<div className="relative w-full max-w-[42rem] bg-white shadow-xl">
 			<canvas
 				aria-label={`PDF page ${pageNumber}`}
 				className="h-auto w-full"
 				ref={canvasRef}
 				role="img"
 			/>
-			<div aria-hidden="true" className="pointer-events-none absolute inset-0">
-				{highlights.map(({ finding, segments: findingSegments }) => (
-					<span className="group/highlight contents" key={finding.id}>
-						{findingSegments.map((segment) => (
-							<span
-								className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass[finding.category]}`}
-								key={segment.id}
-								style={{
-									height: `${segment.rect.height * 100}%`,
-									left: `${segment.rect.left * 100}%`,
-									top: `${segment.rect.top * 100}%`,
-									width: `${segment.rect.width * 100}%`,
-								}}
-							/>
-						))}
-					</span>
-				))}
+			<div className="pointer-events-none absolute inset-0">
+				{highlights.map(({ finding, segments: findingSegments }) => {
+					const completed = completedFindingIds.includes(finding.id);
+					const [firstSegment] = findingSegments;
+					return (
+						<span className="group/highlight contents" key={finding.id}>
+							{findingSegments.map((segment) => (
+								<span
+									aria-hidden="true"
+									className={`absolute rounded-sm opacity-100 ring-1 transition-colors ${completed && finding.category === "look" ? "bg-emerald-300/25 ring-emerald-400/30" : highlightClass[finding.category]}`}
+									key={segment.id}
+									style={{
+										height: `${segment.rect.height * 100}%`,
+										left: `${segment.rect.left * 100}%`,
+										top: `${segment.rect.top * 100}%`,
+										width: `${segment.rect.width * 100}%`,
+									}}
+								/>
+							))}
+							{finding.category === "look" &&
+							firstSegment.id === finding.segmentIds[0] ? (
+								<FindingNotice
+									className="absolute"
+									completed={completed}
+									finding={finding}
+									onToggle={onToggleFinding}
+									style={{
+										left: "calc(100% + 0.75rem)",
+										top: `${firstSegment.rect.top * 100}%`,
+									}}
+								/>
+							) : null}
+						</span>
+					);
+				})}
 			</div>
 		</div>
 	);

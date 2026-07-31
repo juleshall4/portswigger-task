@@ -1,4 +1,5 @@
-import { RiAddLine } from "@remixicon/react";
+import { RiAddLine, RiArrowRightSLine } from "@remixicon/react";
+import { useCallback, useState } from "react";
 import { PdfCard } from "./pdf-card";
 import type { usePdfQueue } from "./use-pdf-queue";
 
@@ -7,6 +8,10 @@ interface PdfSidebarProps {
 }
 
 export function PdfSidebar({ queue }: PdfSidebarProps) {
+	const [completedOpen, setCompletedOpen] = useState(false);
+	const toggleCompleted = useCallback(() => {
+		setCompletedOpen((open) => !open);
+	}, []);
 	const groups = [
 		{
 			label: "Active",
@@ -21,11 +26,14 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 	] as const;
 
 	return (
-		<aside className="flex min-h-0 flex-col border-white/10 border-r-[0.5px] bg-surface-secondary">
-			<div className="border-white/10 border-b p-3">
-				<label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-white px-3 py-2.5 font-medium text-sm text-white transition-colors focus-within:outline-2 focus-within:outline-white focus-within:outline-offset-2 hover:bg-white/85">
+		<aside
+			className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-secondary"
+			id="pdf-sidebar"
+		>
+			<div className="p-3">
+				<label className="flex w-full cursor-pointer items-center justify-center bg-white/10 gap-2 rounded-lg px-3 py-2 font-regular text-sm text-white transition-colors hover:bg-white/15">
 					<RiAddLine aria-hidden="true" className="size-4" />
-					Add PDFs
+					Insert file
 					<input
 						accept=".pdf,application/pdf"
 						className="sr-only"
@@ -54,24 +62,41 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 								onDragOver={queue.allowPdfDrop}
 								onDrop={queue.dropPdf}
 							>
-								<div className="flex items-center justify-between px-2 pb-1.5">
-									<p className="font-medium text-white/55 text-xs">
-										{group.label}
-									</p>
-									<span className="text-white/30 text-xs">
-										{group.pdfs.length}
-									</span>
-								</div>
+								{group.status === "completed" ? (
+									<button
+										aria-expanded={completedOpen}
+										className="flex w-full items-center px-2 py-2 text-left"
+										onClick={toggleCompleted}
+										type="button"
+									>
+										<RiArrowRightSLine
+											aria-hidden="true"
+											className={`mr-1 size-3 text-white/30 transition-transform ${completedOpen ? "rotate-90" : ""}`}
+										/>
+										<span className="font-regular text-white/50 text-sm">
+											{group.label}
+										</span>
+										<span className="ml-auto text-white/30 font-light text-sm">
+											{group.pdfs.length}
+										</span>
+									</button>
+								) : (
+									<div className="flex items-center justify-between px-2 py-2">
+										<p className="font-regular text-white/50 text-sm">
+											{group.label}
+										</p>
+										<span className="text-white/30 font-light text-sm">
+											{group.pdfs.length}
+										</span>
+									</div>
+								)}
 
-								<ul className="min-h-11 space-y-1 rounded-md">
+								<ul
+									className={`space-y-1 rounded-md ${group.status === "completed" && !completedOpen ? "hidden" : ""}`}
+								>
 									{group.pdfs.map((pdf) => (
 										<PdfCard key={pdf.id} pdf={pdf} queue={queue} />
 									))}
-									{group.pdfs.length ? null : (
-										<li className="flex h-11 items-center justify-center rounded-md border border-white/5 border-dashed text-white/25 text-xs">
-											Drop PDFs here
-										</li>
-									)}
 								</ul>
 							</section>
 						))}

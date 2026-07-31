@@ -18,19 +18,33 @@ export function useContractReview(pdf: QueuedPdf | null) {
 	const requestId = useRef(0);
 	const pages = useRef<ContractPage[]>([]);
 	const [analysis, setAnalysis] = useState<ContractAnalysis | null>(null);
-	const [cached, setCached] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState<AnalysisStatus>("idle");
 	const [storageError, setStorageError] = useState<string | null>(null);
 
 	useEffect(() => {
 		requestId.current += 1;
+		const currentRequest = requestId.current;
 		pages.current = [];
 		setAnalysis(null);
-		setCached(false);
 		setError(null);
 		setStorageError(null);
 		setStatus(pdf ? "extracting" : "idle");
+
+		if (pdf) {
+			loadStoredAnalysis(pdf.id)
+				.then((storedAnalysis) => {
+					if (requestId.current === currentRequest && storedAnalysis) {
+						setAnalysis(storedAnalysis);
+						setStatus("complete");
+					}
+				})
+				.catch(() => {
+					if (requestId.current === currentRequest) {
+						setStorageError("Saved reviews could not be loaded.");
+					}
+				});
+		}
 	}, [pdf]);
 
 	useEffect(() => {
@@ -57,20 +71,11 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			setStatus("analyzing");
 
 			try {
-				const storedAnalysis = await loadStoredAnalysis(pdf.id).catch(() => {
+				await loadStoredAnalysis(pdf.id).catch(() => {
 					throw new Error(
 						"Local storage is unavailable. Analysis was stopped before making a paid request."
 					);
 				});
-
-				if (storedAnalysis) {
-					if (requestId.current === currentRequest) {
-						setAnalysis(storedAnalysis);
-						setCached(true);
-						setStatus("complete");
-					}
-					return;
-				}
 
 				let pending = pendingAnalyses.get(pdf.id);
 				if (!pending) {
@@ -102,7 +107,6 @@ export function useContractReview(pdf: QueuedPdf | null) {
 
 				if (requestId.current === currentRequest) {
 					setAnalysis(result.analysis);
-					setCached(false);
 					setStorageError(result.storageError);
 					setStatus("complete");
 				}
@@ -125,7 +129,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 	}, [run]);
 	const prepare = useCallback((nextPages: ContractPage[]) => {
 		pages.current = nextPages;
-		setStatus("ready");
+		setStatus((current) => (current === "complete" ? current : "ready"));
 	}, []);
 
 	const failExtraction = useCallback((message: string) => {
@@ -135,7 +139,6 @@ export function useContractReview(pdf: QueuedPdf | null) {
 
 	return {
 		analysis,
-		cached,
 		error,
 		failExtraction,
 		prepare,
