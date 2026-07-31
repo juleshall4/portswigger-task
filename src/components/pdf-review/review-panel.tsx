@@ -1,4 +1,4 @@
-import type { QueuedPdf } from "./types";
+import type { QueuedPdf } from "../pdf-queue/types";
 
 interface ReviewPanelProps {
 	pdf: QueuedPdf | null;

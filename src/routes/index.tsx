@@ -11,13 +11,13 @@ function Home() {
 
 	return (
 		<main className="flex h-screen flex-col overflow-hidden bg-surface-primary text-white/80">
-			<header className="flex h-14 shrink-0 items-center justify-center border-white/10 border-b-[0.5px] bg-surface-tertiary px-5 text-center">
+			<header className="flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
 				<p className="truncate font-light text-sm">
 					{queue.selectedPdf?.name ?? "Document preview"}
 				</p>
 			</header>
 
-			<div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,1fr)_20rem] xl:grid-cols-[16rem_minmax(0,1fr)_22rem]">
+			<div className="grid min-h-0 flex-1 grid-cols-[minmax(14rem,1fr)_minmax(0,45rem)_minmax(20rem,1fr)]">
 				<PdfSidebar queue={queue} />
 				<PdfViewer pdf={queue.selectedPdf} />
 				<ReviewPanel pdf={queue.selectedPdf} />
