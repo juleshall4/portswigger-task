@@ -5,9 +5,14 @@ import "lenis/dist/lenis.css";
 import { ReactLenis } from "lenis/react";
 import { useEffect, useState } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
+import type { ContractFinding, ContractPage } from "../pdf-review/types";
 import { PdfPage } from "./pdf-page";
+import { createTextSegments } from "./text-segments";
 
 interface PdfViewerProps {
+	findings: ContractFinding[];
+	onTextError: (message: string) => void;
+	onTextReady: (pages: ContractPage[]) => void;
 	pdf: QueuedPdf | null;
 }
 
@@ -18,17 +23,23 @@ const smoothScrollOptions = {
 	smoothWheel: true,
 } satisfies LenisOptions;
 
-export function PdfViewer({ pdf }: PdfViewerProps) {
+export function PdfViewer({
+	findings,
+	onTextError,
+	onTextReady,
+	pdf,
+}: PdfViewerProps) {
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
 	const [error, setError] = useState<string | null>(null);
+	const [pages, setPages] = useState<ContractPage[]>([]);
 
 	useEffect(() => {
 		let cancelled = false;
 		let loadingTask: PDFDocumentLoadingTask | null = null;
-		let loadedDocument: PDFDocumentProxy | null = null;
 
 		setDocument(null);
 		setError(null);
+		setPages([]);
 
 		if (pdf) {
 			import("pdfjs-dist")
@@ -38,31 +49,52 @@ export function PdfViewer({ pdf }: PdfViewerProps) {
 					return loadingTask.promise;
 				})
 				.then((nextDocument) => {
-					loadedDocument = nextDocument;
-
 					if (!cancelled) {
 						setDocument(nextDocument);
+					}
+
+					return Promise.all(
+						Array.from(
+							{ length: nextDocument.numPages },
+							(_, index) => index + 1
+						).map(async (pageNumber) => {
+							const page = await nextDocument.getPage(pageNumber);
+							const text = await page.getTextContent();
+							const viewport = page.getViewport({ scale: 1 });
+
+							return {
+								pageNumber,
+								segments: createTextSegments(
+									pageNumber,
+									text.items.map((item) => ("str" in item ? item : {})),
+									viewport
+								),
+							};
+						})
+					);
+				})
+				.then((extractedPages) => {
+					if (!cancelled) {
+						setPages(extractedPages);
+						onTextReady(extractedPages);
 					}
 				})
 				.catch((reason: unknown) => {
 					if (!cancelled) {
-						setError(
-							reason instanceof Error ? reason.message : "Unknown PDF error"
-						);
+						const message =
+							reason instanceof Error ? reason.message : "Unknown PDF error";
+
+						setError(message);
+						onTextError(message);
 					}
 				});
 		}
 
 		return () => {
 			cancelled = true;
-
-			if (loadedDocument) {
-				loadedDocument.destroy().catch(() => undefined);
-			} else {
-				loadingTask?.destroy().catch(() => undefined);
-			}
+			loadingTask?.destroy().catch(() => undefined);
 		};
-	}, [pdf]);
+	}, [onTextError, onTextReady, pdf]);
 
 	if (!pdf) {
 		return (
@@ -104,8 +136,13 @@ export function PdfViewer({ pdf }: PdfViewerProps) {
 					).map((pageNumber) => (
 						<PdfPage
 							document={document}
+							findings={findings}
 							key={pageNumber}
 							pageNumber={pageNumber}
+							segments={
+								pages.find((page) => page.pageNumber === pageNumber)
+									?.segments ?? []
+							}
 						/>
 					))}
 				</div>
