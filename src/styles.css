@@ -4,9 +4,9 @@
 
 @theme {
 	--font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
-	--color-surface-primary: #202129;
-  --color-surface-secondary: #191A21;
-  --color-surface-tertiary: #131419;
+	--color-surface-primary: #212121;
+  --color-surface-secondary: #131313;
+  --color-surface-tertiary: #212121
 }
 
 html,
@@ -20,4 +20,81 @@ body {
   background: var(--color-surface-primary);
   color: #fff;
 	font-family: var(--font-sans);
+}
+
+.icon-tooltip::after {
+	position: absolute;
+	top: calc(100% + 0.375rem);
+	left: 50%;
+	z-index: 50;
+	padding: 0.25rem 0.375rem;
+	border-radius: 0.25rem;
+	background: var(--color-surface-tertiary);
+	color: rgb(255 255 255 / 70%);
+	font-size: 0.6875rem;
+	line-height: 1rem;
+	white-space: nowrap;
+	content: attr(data-tooltip);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateX(-50%) translateY(-0.125rem);
+	transition: opacity 120ms ease, transform 120ms ease;
+	transition-delay: 0ms;
+}
+
+.icon-tooltip:hover::after {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+	transition-delay: 0.5s;
+}
+
+.icon-tooltip:focus-visible::after {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+}
+
+.icon-tooltip[data-tooltip-side='top']::after {
+	top: auto;
+	bottom: calc(100% + 0.375rem);
+}
+
+@keyframes filtering-progress {
+	from {
+		transform: translateX(-110%);
+	}
+	to {
+		transform: translateX(210%);
+	}
+}
+
+.filtering-progress {
+	animation: filtering-progress 1.4s ease-in-out infinite;
+}
+
+.pdf-scrollbar {
+	scrollbar-color: rgb(255 255 255 / 14%) transparent;
+	scrollbar-width: thin;
+}
+
+.pdf-scrollbar::-webkit-scrollbar {
+	width: 5px;
+}
+
+.pdf-scrollbar::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.pdf-scrollbar::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background: rgb(255 255 255 / 14%);
+}
+
+.pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+	background: rgb(255 255 255 / 22%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.filtering-progress {
+		animation: none;
+	}
 }
