@@ -11,7 +11,7 @@ export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
 		<div className="flex items-center rounded-md bg-white/4 p-0.5">
 			<button
 				aria-label="Zoom out"
-				className="icon-tooltip relative flex size-7 items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+				className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
 				data-tooltip="Zoom out"
 				disabled={zoom <= 0.6}
 				onClick={onZoomOut}
@@ -24,7 +24,7 @@ export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
 			</span>
 			<button
 				aria-label="Zoom in"
-				className="icon-tooltip relative flex size-7 items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+				className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
 				data-tooltip="Zoom in"
 				disabled={zoom >= 2.5}
 				onClick={onZoomIn}

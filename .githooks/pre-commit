@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+
+if ! bun run check; then
+	printf '%s\n' "Commit blocked: run bun run fix, stage the changes, and try again."
+	exit 1
+fi

@@ -31,8 +31,10 @@ import {
 
 interface PdfViewerProps {
 	completedFindingIds: string[];
+	findingNotes: Record<string, string>;
 	findings: ContractFinding[];
 	hasReview: boolean;
+	onSaveFindingNote: (findingId: string, note: string) => void;
 	onTextError: (message: string) => void;
 	onTextReady: (pages: ContractPage[]) => void;
 	onToggleFinding: (findingId: string) => void;
@@ -77,7 +79,9 @@ function useTabNavigation(enabled: boolean, onNext: () => void) {
 export function PdfViewer({
 	completedFindingIds,
 	findings,
+	findingNotes,
 	hasReview,
+	onSaveFindingNote,
 	onToggleFinding,
 	onTextError,
 	onTextReady,
@@ -364,11 +368,13 @@ export function PdfViewer({
 								activeFindingId={activeFindingId}
 								completedFindingIds={completedFindingIds}
 								document={document}
+								findingNotes={findingNotes}
 								findings={findings}
 								key={pageNumber}
 								onApproveFinding={approveFinding}
 								onNextFinding={skimNextFinding}
 								onPreviousFinding={skimPreviousFinding}
+								onSaveFindingNote={onSaveFindingNote}
 								onSelectFinding={selectFinding}
 								pageNumber={pageNumber}
 								segments={

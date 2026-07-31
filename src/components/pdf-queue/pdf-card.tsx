@@ -18,7 +18,7 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 		<li className="group relative">
 			<button
 				aria-pressed={queue.selectedId === pdf.id}
-				className={`flex w-full items-center rounded-lg py-1.5 pr-16 pl-2.5 text-left transition-colors ${
+				className={`flex w-full cursor-pointer items-center rounded-lg py-1.5 pr-16 pl-2.5 text-left transition-colors ${
 					queue.selectedId === pdf.id
 						? "bg-white/4 text-white"
 						: "text-white/75 hover:bg-white/4 hover:text-white"
@@ -51,7 +51,7 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 								? `Mark ${pdf.name} completed`
 								: `Move ${pdf.name} back to active`
 						}
-						className="icon-tooltip absolute top-0.5 right-8 flex size-7 items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+						className="icon-tooltip absolute top-0.5 right-8 flex size-7 cursor-pointer items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
 						data-pdf-action="move"
 						data-pdf-id={pdf.id}
 						data-pdf-status={pdf.status === "active" ? "completed" : "active"}
@@ -73,7 +73,7 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 
 					<button
 						aria-label={`Delete ${pdf.name}`}
-						className="icon-tooltip absolute top-0.5 right-1 flex size-7 items-center justify-center rounded text-red-300/60 opacity-0 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
+						className="icon-tooltip absolute top-0.5 right-1 flex size-7 cursor-pointer items-center justify-center rounded text-red-300/60 opacity-0 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
 						data-pdf-action="delete"
 						data-pdf-id={pdf.id}
 						data-tooltip="Delete"

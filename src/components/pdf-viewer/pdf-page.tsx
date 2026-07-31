@@ -14,10 +14,12 @@ interface PdfPageProps {
 	activeFindingId: string | null;
 	completedFindingIds: string[];
 	document: PDFDocumentProxy;
+	findingNotes: Record<string, string>;
 	findings: ContractFinding[];
 	onApproveFinding: (findingId: string) => void;
 	onNextFinding: () => void;
 	onPreviousFinding: () => void;
+	onSaveFindingNote: (findingId: string, note: string) => void;
 	onSelectFinding: (findingId: string) => void;
 	pageNumber: number;
 	segments: TextSegment[];
@@ -35,10 +37,12 @@ export function PdfPage({
 	activeFindingId,
 	completedFindingIds,
 	document,
+	findingNotes,
 	findings,
 	onApproveFinding,
 	onNextFinding,
 	onPreviousFinding,
+	onSaveFindingNote,
 	onSelectFinding,
 	pageNumber,
 	segments,
@@ -195,9 +199,11 @@ export function PdfPage({
 										<FindingCard
 											completed={completed}
 											finding={finding}
+											note={findingNotes[finding.id] ?? ""}
 											onApprove={onApproveFinding}
 											onNext={onNextFinding}
 											onPrevious={onPreviousFinding}
+											onSaveNote={onSaveFindingNote}
 											style={{
 												left: "calc(100% + 2.5rem)",
 												top: `${firstSegment.rect.top * 100}%`,

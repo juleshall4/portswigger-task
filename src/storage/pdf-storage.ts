@@ -208,6 +208,7 @@ export async function loadReviewProgress(documentId: string) {
 
 	const progress = value as {
 		completedIds?: unknown;
+		notes?: unknown;
 		reviewedIds?: unknown;
 		revision?: unknown;
 	};
@@ -215,9 +216,19 @@ export async function loadReviewProgress(documentId: string) {
 	if (!(typeof progress.revision === "string" && Array.isArray(ids))) {
 		return null;
 	}
+	const notes =
+		progress.notes && typeof progress.notes === "object"
+			? Object.fromEntries(
+					Object.entries(progress.notes).filter(
+						(entry): entry is [string, string] =>
+							typeof entry[0] === "string" && typeof entry[1] === "string"
+					)
+				)
+			: {};
 
 	return {
 		completedIds: ids.filter((id): id is string => typeof id === "string"),
+		notes,
 		revision: progress.revision,
 	};
 }

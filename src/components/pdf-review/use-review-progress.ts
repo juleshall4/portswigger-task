@@ -93,6 +93,7 @@ export function useReviewProgress(
 	);
 	const [completedIds, setCompletedIds] = useState<string[]>([]);
 	const [loadedKey, setLoadedKey] = useState<string | null>(null);
+	const [notes, setNotes] = useState<Record<string, string>>({});
 	const [storageError, setStorageError] = useState<string | null>(null);
 	const progressKey =
 		documentId && analysis ? `${documentId}:${analysis.revision}` : null;
@@ -101,6 +102,7 @@ export function useReviewProgress(
 		let cancelled = false;
 		setCompletedIds([]);
 		setLoadedKey(null);
+		setNotes({});
 		setStorageError(null);
 
 		if (!(documentId && analysis)) {
@@ -119,6 +121,13 @@ export function useReviewProgress(
 					saved?.revision === analysis.revision
 						? saved.completedIds.filter((id) => validIds.has(id))
 						: []
+				);
+				setNotes(
+					saved?.revision === analysis.revision
+						? Object.fromEntries(
+								Object.entries(saved.notes).filter(([id]) => validIds.has(id))
+							)
+						: {}
 				);
 				setLoadedKey(`${documentId}:${analysis.revision}`);
 			})
@@ -142,12 +151,13 @@ export function useReviewProgress(
 			.then(() =>
 				saveReviewProgress(documentId, {
 					completedIds,
+					notes,
 					revision: analysis.revision,
 				})
 			)
 			.then(() => setStorageError(null))
 			.catch(() => setStorageError("Review progress could not be saved."));
-	}, [analysis, completedIds, documentId, loadedKey, progressKey]);
+	}, [analysis, completedIds, documentId, loadedKey, notes, progressKey]);
 
 	const toggleComplete = useCallback((findingId: string) => {
 		setCompletedIds((current) =>
@@ -157,12 +167,27 @@ export function useReviewProgress(
 		);
 	}, []);
 	const clearCompleted = useCallback(() => setCompletedIds([]), []);
+	const saveNote = useCallback((findingId: string, note: string) => {
+		setNotes((current) => {
+			if (!note) {
+				if (!(findingId in current)) {
+					return current;
+				}
+				const next = { ...current };
+				delete next[findingId];
+				return next;
+			}
+			return { ...current, [findingId]: note };
+		});
+	}, []);
 
 	return {
 		allFindings: analysis?.findings ?? [],
 		clearCompleted,
 		completedIds,
 		findings,
+		notes,
+		saveNote,
 		storageError,
 		toggleComplete,
 	};

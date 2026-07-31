@@ -58,7 +58,7 @@ export function PdfGroupHeader({
 		<div className="group/header relative">
 			<button
 				aria-expanded={open}
-				className="flex w-full items-center px-2 py-2 text-left"
+				className="flex w-full cursor-pointer items-center px-2 py-2 text-left"
 				onClick={onToggle}
 				type="button"
 			>
@@ -75,7 +75,7 @@ export function PdfGroupHeader({
 				aria-expanded={menuOpen}
 				aria-haspopup="menu"
 				aria-label={`${label} document actions`}
-				className={`icon-tooltip absolute top-1.5 right-8 z-10 flex size-6 items-center justify-center text-white/30 opacity-0 transition hover:text-white/70 focus-visible:opacity-100 group-hover/header:opacity-100 ${menuOpen ? "text-white/70 opacity-100" : ""}`}
+				className={`icon-tooltip absolute top-1.5 right-8 z-10 flex size-6 cursor-pointer items-center justify-center text-white/30 opacity-0 transition hover:text-white/70 focus-visible:opacity-100 group-hover/header:opacity-100 ${menuOpen ? "text-white/70 opacity-100" : ""}`}
 				data-export-menu
 				data-tooltip="More"
 				data-tooltip-side="top"
@@ -91,7 +91,7 @@ export function PdfGroupHeader({
 					role="menu"
 				>
 					<button
-						className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-white/65 text-xs transition hover:bg-white/6 hover:text-white disabled:opacity-40"
+						className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-white/65 text-xs transition hover:bg-white/6 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
 						disabled={exporting || !pdfs.length}
 						onClick={exportAll}
 						role="menuitem"

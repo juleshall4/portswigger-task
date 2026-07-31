@@ -143,7 +143,7 @@ function Home() {
 										highlightsVisible ? "Hide highlights" : "Show highlights"
 									}
 									aria-pressed={highlightsVisible}
-									className={`icon-tooltip relative flex size-8 items-center justify-center rounded-md transition hover:bg-white/15 ${highlightsVisible ? "text-amber-300" : "text-white/35"}`}
+									className={`icon-tooltip relative flex size-8 cursor-pointer items-center justify-center rounded-md transition hover:bg-white/15 ${highlightsVisible ? "text-amber-300" : "text-white/35"}`}
 									data-tooltip={
 										highlightsVisible ? "Hide highlights" : "Show highlights"
 									}
@@ -161,7 +161,7 @@ function Home() {
 						{selectedPdf ? (
 							<button
 								aria-label="Export review"
-								className="ml-1 flex h-8 items-center gap-1.5 rounded-md bg-white/6 px-2.5 text-white/45 text-xs"
+								className="ml-1 flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md bg-white/6 px-2.5 text-white/45 text-xs"
 								disabled
 								type="button"
 							>
@@ -177,8 +177,10 @@ function Home() {
 				</header>
 				<PdfViewer
 					completedFindingIds={progress.completedIds}
+					findingNotes={progress.notes}
 					findings={progress.allFindings}
 					hasReview={Boolean(review.analysis)}
+					onSaveFindingNote={progress.saveNote}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
 					onToggleFinding={progress.toggleComplete}

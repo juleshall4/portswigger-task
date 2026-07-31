@@ -36,7 +36,7 @@ export function FindingNotice({
 		>
 			<button
 				aria-label={completed ? finding.title : `Review: ${finding.title}`}
-				className={`flex size-5 items-center justify-center rounded-full font-bold text-[10px] ${completed ? "bg-emerald-300 text-black shadow" : "text-amber-400"}`}
+				className={`flex size-5 cursor-pointer items-center justify-center rounded-full font-bold text-[10px] ${completed ? "bg-emerald-300 text-black shadow" : "text-amber-400"}`}
 				data-finding-id={finding.id}
 				onClick={select}
 				type="button"
