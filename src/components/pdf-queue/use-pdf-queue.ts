@@ -1,23 +1,85 @@
 import {
 	type ChangeEvent,
 	type DragEvent,
-	type FormEvent,
 	type MouseEvent,
 	useCallback,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
-import { movePdf, type QueuedPdf } from "./types";
+import {
+	hashPdf,
+	loadStoredPdfs,
+	replaceStoredPdfs,
+} from "../../storage/pdf-storage";
+import {
+	movePdf,
+	type QueuedPdf,
+	renamePdf as renamePdfInQueue,
+} from "./types";
 
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
+	const storageWrites = useRef(Promise.resolve());
 	const [pdfs, setPdfs] = useState<QueuedPdf[]>([]);
-	const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-	const [renameValue, setRenameValue] = useState("");
-	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [storageError, setStorageError] = useState<string | null>(null);
+	const [storageReady, setStorageReady] = useState(false);
 	const selectedPdf = pdfs.find((pdf) => pdf.id === selectedId) ?? null;
+
+	useEffect(() => {
+		let cancelled = false;
+
+		loadStoredPdfs()
+			.then((storedPdfs) => {
+				if (cancelled) {
+					return;
+				}
+
+				const restoredPdfs = storedPdfs.map((pdf) => {
+					const url = URL.createObjectURL(pdf.file);
+					pdfUrls.current.add(url);
+
+					return { ...pdf, url };
+				});
+
+				setPdfs((current) => {
+					const currentIds = new Set(current.map((pdf) => pdf.id));
+					return [
+						...current,
+						...restoredPdfs.filter((pdf) => !currentIds.has(pdf.id)),
+					];
+				});
+				setSelectedId(
+					(current) =>
+						current ??
+						restoredPdfs.find((pdf) => pdf.status === "active")?.id ??
+						null
+				);
+				setStorageReady(true);
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setStorageError("Local document storage is unavailable.");
+					setStorageReady(true);
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!storageReady) {
+			return;
+		}
+
+		storageWrites.current = storageWrites.current
+			.then(() => replaceStoredPdfs(pdfs))
+			.then(() => setStorageError(null))
+			.catch(() => setStorageError("Document changes could not be saved."));
+	}, [pdfs, storageReady]);
 
 	useEffect(
 		() => () => {
@@ -28,8 +90,10 @@ export function usePdfQueue() {
 		[]
 	);
 
-	const addPdf = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-		const files = Array.from(event.target.files ?? []);
+	const addPdf = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+		const input = event.currentTarget;
+		const files = Array.from(input.files ?? []);
+		input.value = "";
 
 		if (!files.length) {
 			return;
@@ -39,41 +103,46 @@ export function usePdfQueue() {
 			day: "numeric",
 			month: "short",
 		}).format(new Date());
-		const addedPdfs = files.map((file) => {
-			const url = URL.createObjectURL(file);
+		const addedPdfs = await Promise.all(
+			files.map(async (file) => {
+				const contentHash = await hashPdf(file);
+				const url = URL.createObjectURL(file);
 
-			pdfUrls.current.add(url);
+				pdfUrls.current.add(url);
 
-			return {
-				addedOn,
-				id: crypto.randomUUID(),
-				name: file.name,
-				status: "active" as const,
-				unread: true,
-				url,
-			};
-		});
+				return {
+					addedOn,
+					contentHash,
+					file,
+					id: crypto.randomUUID(),
+					name: file.name,
+					status: "active" as const,
+					unread: true,
+					url,
+				};
+			})
+		);
 
 		setPdfs((current) => [...addedPdfs, ...current]);
 		setSelectedId(addedPdfs[0].id);
-		event.target.value = "";
 	}, []);
 
-	const selectPdf = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-		const id = event.currentTarget.dataset.pdfId ?? null;
-
+	const selectPdfById = useCallback((id: string | null) => {
 		setSelectedId(id);
-		setOpenMenuId(null);
+		if (!id) {
+			return;
+		}
 		setPdfs((current) =>
 			current.map((pdf) => (pdf.id === id ? { ...pdf, unread: false } : pdf))
 		);
 	}, []);
-
-	const togglePdfMenu = useCallback((event: MouseEvent<HTMLButtonElement>) => {
-		const id = event.currentTarget.dataset.pdfId ?? null;
-
-		setOpenMenuId((current) => (current === id ? null : id));
-		setRenamingId(null);
+	const selectPdf = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) =>
+			selectPdfById(event.currentTarget.dataset.pdfId ?? null),
+		[selectPdfById]
+	);
+	const renamePdf = useCallback((id: string, nextName: string) => {
+		setPdfs((current) => renamePdfInQueue(current, id, nextName));
 	}, []);
 
 	const handlePdfAction = useCallback(
@@ -88,23 +157,17 @@ export function usePdfQueue() {
 				return;
 			}
 
-			if (action === "rename") {
-				setRenameValue(pdfs.find((pdf) => pdf.id === id)?.name ?? "");
-				setRenamingId(id);
-				return;
-			}
-
-			if (action === "unread") {
-				setPdfs((current) =>
-					current.map((pdf) => (pdf.id === id ? { ...pdf, unread: true } : pdf))
-				);
-			}
-
 			if (
 				action === "move" &&
 				(status === "active" || status === "completed")
 			) {
 				setPdfs((current) => movePdf(current, id, status));
+				if (selectedId === id && status === "completed") {
+					selectPdfById(
+						pdfs.find((pdf) => pdf.id !== id && pdf.status === "active")?.id ??
+							null
+					);
+				}
 			}
 
 			if (action === "delete") {
@@ -119,37 +182,13 @@ export function usePdfQueue() {
 				setPdfs(remainingPdfs);
 
 				if (selectedId === id) {
-					setSelectedId(remainingPdfs[0]?.id ?? null);
+					selectPdfById(
+						remainingPdfs.find((pdf) => pdf.status === "active")?.id ?? null
+					);
 				}
 			}
-
-			setOpenMenuId(null);
 		},
-		[pdfs, selectedId]
-	);
-
-	const updateRenameValue = useCallback(
-		(event: ChangeEvent<HTMLInputElement>) => {
-			setRenameValue(event.target.value);
-		},
-		[]
-	);
-
-	const saveRename = useCallback(
-		(event: FormEvent<HTMLFormElement>) => {
-			event.preventDefault();
-
-			const name = renameValue.trim();
-
-			if (name && renamingId) {
-				setPdfs((current) =>
-					current.map((pdf) => (pdf.id === renamingId ? { ...pdf, name } : pdf))
-				);
-				setOpenMenuId(null);
-				setRenamingId(null);
-			}
-		},
-		[renameValue, renamingId]
+		[pdfs, selectPdfById, selectedId]
 	);
 
 	const startPdfDrag = useCallback((event: DragEvent<HTMLButtonElement>) => {
@@ -182,16 +221,13 @@ export function usePdfQueue() {
 		allowPdfDrop,
 		dropPdf,
 		handlePdfAction,
-		openMenuId,
 		pdfs,
-		renameValue,
-		renamingId,
-		saveRename,
+		renamePdf,
 		selectedId,
 		selectedPdf,
 		selectPdf,
+		selectPdfById,
 		startPdfDrag,
-		togglePdfMenu,
-		updateRenameValue,
+		storageError,
 	};
 }

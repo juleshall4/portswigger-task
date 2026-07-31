@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@highlighters/react": "^1.2.0",
     "@remixicon/react": "^4.9.0",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "latest",
@@ -8,6 +9,7 @@
     "@tanstack/react-start": "latest",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "fflate": "^0.8.3",
     "lenis": "^1.3.25",
     "lucide-react": "^0.577.0",
     "pdfjs-dist": "^6.2.108",
@@ -35,9 +37,10 @@
     "dev": "vite dev --port 3000",
     "generate-routes": "tsr generate",
     "build": "vite build",
+    "prepare": "git config core.hooksPath .githooks",
     "preview": "vite preview",
     "format": "biome format",
-    "lint": "biome lint",
+    "lint": "biome format --write && biome lint",
     "check": "ultracite check",
     "fix": "ultracite fix"
   },

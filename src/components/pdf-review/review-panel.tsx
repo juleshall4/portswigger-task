@@ -1,26 +1,21 @@
-import type { QueuedPdf } from "../pdf-queue/types";
+import { RiRestartLine } from "@remixicon/react";
 
-interface ReviewPanelProps {
-	pdf: QueuedPdf | null;
+interface ReviewButtonProps {
+	disabled: boolean;
+	onReset: () => void;
 }
 
-export function ReviewPanel({ pdf }: ReviewPanelProps) {
+export function ReviewButton({ disabled, onReset }: ReviewButtonProps) {
 	return (
-		<aside className="flex min-h-0 flex-col bg-surface-primary">
-			<div className="p-5">
-				{pdf ? (
-					<>
-						<p className="font-medium text-sm">Ready for analysis</p>
-						<p className="mt-2 text-sm text-white/45">
-							Findings and suggested actions for {pdf.name} will appear here.
-						</p>
-					</>
-				) : (
-					<p className="text-sm text-white/45">
-						Select a document to review its findings.
-					</p>
-				)}
-			</div>
-		</aside>
+		<button
+			aria-label="Clear reviewed items"
+			className="icon-tooltip relative flex size-8 cursor-pointer items-center justify-center rounded-md text-white/70 transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-40"
+			data-tooltip="Clear reviewed items"
+			disabled={disabled}
+			onClick={onReset}
+			type="button"
+		>
+			<RiRestartLine aria-hidden="true" className="size-4" />
+		</button>
 	);
 }
