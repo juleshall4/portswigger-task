@@ -64,7 +64,9 @@ export function ReviewPanel({ pdf, review }: ReviewPanelProps) {
 		<aside className="flex min-h-0 flex-col bg-surface-primary">
 			<div className="border-white/10 border-b p-5">
 				<div className="flex items-center justify-between gap-4">
-					<p className="font-medium text-sm">Review complete</p>
+					<p className="font-medium text-sm">
+						{review.cached ? "Saved review" : "Review complete"}
+					</p>
 					<span className="rounded-full bg-white/5 px-2 py-1 text-white/45 text-xs">
 						{review.analysis.findings.length} findings
 					</span>
@@ -72,6 +74,9 @@ export function ReviewPanel({ pdf, review }: ReviewPanelProps) {
 				<p className="mt-3 text-sm text-white/55 leading-6">
 					{review.analysis.summary}
 				</p>
+				{review.storageError ? (
+					<p className="mt-3 text-red-300 text-xs">{review.storageError}</p>
+				) : null}
 			</div>
 
 			<div className="min-h-0 flex-1 overflow-y-auto p-3">

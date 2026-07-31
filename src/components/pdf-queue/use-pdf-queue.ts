@@ -8,16 +8,73 @@ import {
 	useRef,
 	useState,
 } from "react";
+import {
+	hashPdf,
+	loadStoredPdfs,
+	replaceStoredPdfs,
+} from "../../storage/pdf-storage";
 import { movePdf, type QueuedPdf } from "./types";
 
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
+	const storageWrites = useRef(Promise.resolve());
 	const [pdfs, setPdfs] = useState<QueuedPdf[]>([]);
 	const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 	const [renameValue, setRenameValue] = useState("");
 	const [renamingId, setRenamingId] = useState<string | null>(null);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [storageError, setStorageError] = useState<string | null>(null);
+	const [storageReady, setStorageReady] = useState(false);
 	const selectedPdf = pdfs.find((pdf) => pdf.id === selectedId) ?? null;
+
+	useEffect(() => {
+		let cancelled = false;
+
+		loadStoredPdfs()
+			.then((storedPdfs) => {
+				if (cancelled) {
+					return;
+				}
+
+				const restoredPdfs = storedPdfs.map((pdf) => {
+					const url = URL.createObjectURL(pdf.file);
+					pdfUrls.current.add(url);
+
+					return { ...pdf, url };
+				});
+
+				setPdfs((current) => {
+					const currentIds = new Set(current.map((pdf) => pdf.id));
+					return [
+						...current,
+						...restoredPdfs.filter((pdf) => !currentIds.has(pdf.id)),
+					];
+				});
+				setSelectedId((current) => current ?? restoredPdfs[0]?.id ?? null);
+				setStorageReady(true);
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setStorageError("Local document storage is unavailable.");
+					setStorageReady(true);
+				}
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!storageReady) {
+			return;
+		}
+
+		storageWrites.current = storageWrites.current
+			.then(() => replaceStoredPdfs(pdfs))
+			.then(() => setStorageError(null))
+			.catch(() => setStorageError("Document changes could not be saved."));
+	}, [pdfs, storageReady]);
 
 	useEffect(
 		() => () => {
@@ -28,8 +85,10 @@ export function usePdfQueue() {
 		[]
 	);
 
-	const addPdf = useCallback((event: ChangeEvent<HTMLInputElement>) => {
-		const files = Array.from(event.target.files ?? []);
+	const addPdf = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+		const input = event.currentTarget;
+		const files = Array.from(input.files ?? []);
+		input.value = "";
 
 		if (!files.length) {
 			return;
@@ -39,24 +98,28 @@ export function usePdfQueue() {
 			day: "numeric",
 			month: "short",
 		}).format(new Date());
-		const addedPdfs = files.map((file) => {
-			const url = URL.createObjectURL(file);
+		const addedPdfs = await Promise.all(
+			files.map(async (file) => {
+				const contentHash = await hashPdf(file);
+				const url = URL.createObjectURL(file);
 
-			pdfUrls.current.add(url);
+				pdfUrls.current.add(url);
 
-			return {
-				addedOn,
-				id: crypto.randomUUID(),
-				name: file.name,
-				status: "active" as const,
-				unread: true,
-				url,
-			};
-		});
+				return {
+					addedOn,
+					contentHash,
+					file,
+					id: crypto.randomUUID(),
+					name: file.name,
+					status: "active" as const,
+					unread: true,
+					url,
+				};
+			})
+		);
 
 		setPdfs((current) => [...addedPdfs, ...current]);
 		setSelectedId(addedPdfs[0].id);
-		event.target.value = "";
 	}, []);
 
 	const selectPdf = useCallback((event: MouseEvent<HTMLButtonElement>) => {
@@ -191,6 +254,7 @@ export function usePdfQueue() {
 		selectedPdf,
 		selectPdf,
 		startPdfDrag,
+		storageError,
 		togglePdfMenu,
 		updateRenameValue,
 	};

@@ -1,5 +1,7 @@
 export interface QueuedPdf {
 	addedOn: string;
+	contentHash: string;
+	file: Blob;
 	id: string;
 	name: string;
 	status: "active" | "completed";

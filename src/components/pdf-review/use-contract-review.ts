@@ -1,22 +1,47 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+	loadStoredAnalysis,
+	saveStoredAnalysis,
+} from "../../storage/pdf-storage";
 import type { QueuedPdf } from "../pdf-queue/types";
 import { analyzeContract } from "./analyze-contract";
 import type { AnalysisStatus, ContractAnalysis, ContractPage } from "./types";
+
+interface AnalysisResult {
+	analysis: ContractAnalysis;
+	storageError: string | null;
+}
+
+const pendingAnalyses = new Map<string, Promise<AnalysisResult>>();
 
 export function useContractReview(pdf: QueuedPdf | null) {
 	const requestId = useRef(0);
 	const pages = useRef<ContractPage[]>([]);
 	const [analysis, setAnalysis] = useState<ContractAnalysis | null>(null);
+	const [cached, setCached] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState<AnalysisStatus>("idle");
+	const [storageError, setStorageError] = useState<string | null>(null);
 
 	useEffect(() => {
 		requestId.current += 1;
 		pages.current = [];
 		setAnalysis(null);
+		setCached(false);
 		setError(null);
+		setStorageError(null);
 		setStatus(pdf ? "extracting" : "idle");
 	}, [pdf]);
+
+	useEffect(() => {
+		if (!(analysis && pdf)) {
+			return;
+		}
+
+		saveStoredAnalysis(pdf.contentHash, analysis)
+			.then(() => setStorageError(null))
+			.catch(() => setStorageError("This review could not be saved locally."));
+	}, [analysis, pdf]);
 
 	const run = useCallback(
 		async (nextPages: ContractPage[]) => {
@@ -32,18 +57,55 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			setStatus("analyzing");
 
 			try {
-				const result = await analyzeContract({
-					data: {
-						documentName: pdf.name,
-						pages: nextPages.map((page) => ({
-							pageNumber: page.pageNumber,
-							segments: page.segments.map(({ id, text }) => ({ id, text })),
-						})),
-					},
-				});
+				const storedAnalysis = await loadStoredAnalysis(pdf.contentHash).catch(
+					() => {
+						throw new Error(
+							"Local storage is unavailable. Analysis was stopped before making a paid request."
+						);
+					}
+				);
+
+				if (storedAnalysis) {
+					if (requestId.current === currentRequest) {
+						setAnalysis(storedAnalysis);
+						setCached(true);
+						setStatus("complete");
+					}
+					return;
+				}
+
+				let pending = pendingAnalyses.get(pdf.contentHash);
+				if (!pending) {
+					pending = analyzeContract({
+						data: {
+							documentName: pdf.name,
+							pages: nextPages.map((page) => ({
+								pageNumber: page.pageNumber,
+								segments: page.segments.map(({ id, text }) => ({ id, text })),
+							})),
+						},
+					}).then(async (freshAnalysis) => {
+						try {
+							await saveStoredAnalysis(pdf.contentHash, freshAnalysis);
+							return { analysis: freshAnalysis, storageError: null };
+						} catch {
+							return {
+								analysis: freshAnalysis,
+								storageError: "This review could not be saved locally.",
+							};
+						}
+					});
+					pendingAnalyses.set(pdf.contentHash, pending);
+				}
+
+				const result = await pending.finally(() =>
+					pendingAnalyses.delete(pdf.contentHash)
+				);
 
 				if (requestId.current === currentRequest) {
-					setAnalysis(result);
+					setAnalysis(result.analysis);
+					setCached(false);
+					setStorageError(result.storageError);
 					setStatus("complete");
 				}
 			} catch (reason) {
@@ -69,5 +131,14 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		setStatus("error");
 	}, []);
 
-	return { analysis, error, failExtraction, retry, run, status };
+	return {
+		analysis,
+		cached,
+		error,
+		failExtraction,
+		retry,
+		run,
+		status,
+		storageError,
+	};
 }

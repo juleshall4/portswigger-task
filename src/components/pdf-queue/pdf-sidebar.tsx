@@ -34,6 +34,9 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 						type="file"
 					/>
 				</label>
+				{queue.storageError ? (
+					<p className="mt-2 text-red-300 text-xs">{queue.storageError}</p>
+				) : null}
 			</div>
 
 			<div className="flex min-h-0 flex-1 flex-col">
