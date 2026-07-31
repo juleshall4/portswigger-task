@@ -3,16 +3,18 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
 import { ReactLenis } from "lenis/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type WheelEvent } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
 import { FindingNotice } from "./finding-notice";
 import { PdfPage } from "./pdf-page";
 import { createTextSegments } from "./text-segments";
+import { getNextZoom } from "./zoom";
 
 interface PdfViewerProps {
 	completedFindingIds: string[];
 	findings: ContractFinding[];
+	hasReview: boolean;
 	onTextError: (message: string) => void;
 	onTextReady: (pages: ContractPage[]) => void;
 	onToggleFinding: (findingId: string) => void;
@@ -30,6 +32,7 @@ const smoothScrollOptions = {
 export function PdfViewer({
 	completedFindingIds,
 	findings,
+	hasReview,
 	onToggleFinding,
 	onTextError,
 	onTextReady,
@@ -39,6 +42,14 @@ export function PdfViewer({
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [pages, setPages] = useState<ContractPage[]>([]);
+	const [zoom, setZoom] = useState(1);
+	const zoomPdf = useCallback((event: WheelEvent<HTMLDivElement>) => {
+		if (!event.ctrlKey) {
+			return;
+		}
+		event.preventDefault();
+		setZoom((current) => getNextZoom(current, event.deltaY));
+	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -47,6 +58,7 @@ export function PdfViewer({
 		setDocument(null);
 		setError(null);
 		setPages([]);
+		setZoom(1);
 
 		if (pdf) {
 			import("pdfjs-dist")
@@ -135,11 +147,18 @@ export function PdfViewer({
 	const documentFindings = reviewFindings.filter(
 		(finding) => finding.segmentIds.length === 0
 	);
+	const progress = reviewFindings.length
+		? (completedFindingIds.length / reviewFindings.length) * 100
+		: 0;
+	const progressLabel = reviewFindings.length
+		? `${completedFindingIds.length} of ${reviewFindings.length}`
+		: "No items to review";
 
 	return (
 		<section className="relative min-h-0 min-w-0">
 			<ReactLenis
-				className="h-full overflow-y-auto bg-surface-primary px-6 py-8"
+				className="h-full overflow-auto bg-surface-primary px-6 py-8"
+				onWheel={zoomPdf}
 				options={smoothScrollOptions}
 			>
 				{document ? (
@@ -160,6 +179,7 @@ export function PdfViewer({
 									pages.find((page) => page.pageNumber === pageNumber)
 										?.segments ?? []
 								}
+								zoom={zoom}
 							/>
 						))}
 					</div>
@@ -183,13 +203,24 @@ export function PdfViewer({
 					))}
 				</div>
 			) : null}
-			{reviewFindings.length ? (
-				<div className="absolute right-4 bottom-4 rounded-full border border-white/10 bg-surface-tertiary/95 px-3 py-2 text-xs shadow-lg backdrop-blur">
-					{completedFindingIds.length} of {reviewFindings.length} reviewed
+			{hasReview ? (
+				<div className="absolute right-4 bottom-4 w-48 rounded-lg bg-surface-tertiary/95 p-3 shadow-lg backdrop-blur">
+					<div className="flex items-center justify-between gap-3">
+						<p className="text-white/45 text-xs">Review progress</p>
+						<p className="text-white/70 text-xs">{progressLabel}</p>
+					</div>
+					<div className="mt-2 h-1 overflow-hidden rounded-full bg-white/8">
+						<div
+							className="h-full rounded-full bg-white/60 transition-[width]"
+							style={{ width: `${progress}%` }}
+						/>
+					</div>
 				</div>
 			) : null}
 			{progressError ? (
-				<p className="absolute right-4 bottom-14 rounded-md bg-red-950 px-3 py-2 text-red-200 text-xs shadow-lg">
+				<p
+					className={`absolute right-4 rounded-md bg-red-950 px-3 py-2 text-red-200 text-xs shadow-lg ${hasReview ? "bottom-24" : "bottom-4"}`}
+				>
 					{progressError}
 				</p>
 			) : null}

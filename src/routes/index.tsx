@@ -21,35 +21,37 @@ function Home() {
 	}, []);
 
 	return (
-		<main className="flex h-screen flex-col overflow-hidden bg-surface-primary text-white/80">
-			<header className="relative flex h-14 shrink-0 items-center border-b border-white/10 border-[0.5px] justify-center bg-surface-tertiary px-5 text-center">
-				<button
-					aria-controls="pdf-sidebar"
-					aria-expanded={sidebarOpen}
-					aria-label={sidebarOpen ? "Collapse PDF sidebar" : "Open PDF sidebar"}
-					className="absolute left-3 rounded-md p-2 text-white/55 transition hover:bg-white/5 hover:text-white"
-					onClick={toggleSidebar}
-					type="button"
-				>
-					{sidebarOpen ? (
-						<RiSidebarFoldLine aria-hidden="true" className="size-4" />
-					) : (
-						<RiSidebarUnfoldLine aria-hidden="true" className="size-4" />
-					)}
-				</button>
-				<p className="truncate font-light text-sm">
-					{selectedPdf?.name ?? "Document preview"}
-				</p>
-				{selectedPdf ? <ReviewButton review={review} /> : null}
-			</header>
-
-			<div
-				className={`grid min-h-0 flex-1 transition-[grid-template-columns] duration-200 ${sidebarOpen ? "grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-[0_minmax(0,1fr)]"}`}
-			>
-				<PdfSidebar queue={queue} />
+		<main
+			className={`grid h-screen overflow-hidden bg-surface-primary text-white/80 transition-[grid-template-columns] duration-200 ${sidebarOpen ? "grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-[0_minmax(0,1fr)]"}`}
+		>
+			<PdfSidebar queue={queue} />
+			<section className="flex min-h-0 min-w-0 flex-col">
+				<header className="relative flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
+					<button
+						aria-controls="pdf-sidebar"
+						aria-expanded={sidebarOpen}
+						aria-label={
+							sidebarOpen ? "Collapse PDF sidebar" : "Open PDF sidebar"
+						}
+						className="absolute left-3 rounded-md p-2 text-white/55 transition hover:bg-white/5 hover:text-white"
+						onClick={toggleSidebar}
+						type="button"
+					>
+						{sidebarOpen ? (
+							<RiSidebarFoldLine aria-hidden="true" className="size-4" />
+						) : (
+							<RiSidebarUnfoldLine aria-hidden="true" className="size-4" />
+						)}
+					</button>
+					<p className="truncate font-light text-sm">
+						{selectedPdf?.name ?? "Document preview"}
+					</p>
+					{selectedPdf ? <ReviewButton review={review} /> : null}
+				</header>
 				<PdfViewer
 					completedFindingIds={progress.completedIds}
 					findings={review.analysis?.findings ?? []}
+					hasReview={Boolean(review.analysis)}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
 					onToggleFinding={progress.toggleComplete}
@@ -58,7 +60,7 @@ function Home() {
 						progress.storageError ?? review.storageError ?? review.error
 					}
 				/>
-			</div>
+			</section>
 		</main>
 	);
 }

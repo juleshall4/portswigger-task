@@ -10,6 +10,7 @@ interface PdfPageProps {
 	onToggleFinding: (findingId: string) => void;
 	pageNumber: number;
 	segments: TextSegment[];
+	zoom: number;
 }
 
 const highlightClass = {
@@ -24,6 +25,7 @@ export function PdfPage({
 	onToggleFinding,
 	pageNumber,
 	segments,
+	zoom,
 }: PdfPageProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [failed, setFailed] = useState(false);
@@ -84,14 +86,20 @@ export function PdfPage({
 
 	if (failed) {
 		return (
-			<div className="flex aspect-[3/4] w-full max-w-[42rem] items-center justify-center bg-white/5 text-sm text-white/45">
+			<div
+				className="flex aspect-[3/4] shrink-0 items-center justify-center bg-white/5 text-sm text-white/45"
+				style={{ width: `${42 * zoom}rem` }}
+			>
 				Page {pageNumber} could not be rendered.
 			</div>
 		);
 	}
 
 	return (
-		<div className="relative w-full max-w-[42rem] bg-white shadow-xl">
+		<div
+			className="relative shrink-0 bg-white shadow-xl"
+			style={{ width: `${42 * zoom}rem` }}
+		>
 			<canvas
 				aria-label={`PDF page ${pageNumber}`}
 				className="h-auto w-full"

@@ -24,34 +24,38 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 			status: "completed",
 		},
 	] as const;
-
 	return (
 		<aside
 			className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-secondary"
 			id="pdf-sidebar"
 		>
-			<div className="p-3">
-				<label className="flex w-full cursor-pointer items-center justify-center bg-white/10 gap-2 rounded-lg px-3 py-2 font-regular text-sm text-white transition-colors hover:bg-white/15">
-					<RiAddLine aria-hidden="true" className="size-4" />
-					Insert file
-					<input
-						accept=".pdf,application/pdf"
-						className="sr-only"
-						multiple
-						onChange={queue.addPdf}
-						type="file"
-					/>
-				</label>
-				{queue.storageError ? (
-					<p className="mt-2 text-red-300 text-xs">{queue.storageError}</p>
-				) : null}
-			</div>
-
 			<div className="flex min-h-0 flex-1 flex-col">
 				<nav
 					aria-label="PDF queue"
 					className="min-h-0 flex-1 overflow-y-auto p-2"
 				>
+					<div className="flex items-center px-2 py-1.5">
+						<p className="font-regular text-sm text-white/85">Documents</p>
+						<label
+							aria-label="Add PDFs"
+							className="ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-white/85 transition hover:bg-white/8 hover:text-white"
+						>
+							<RiAddLine aria-hidden="true" className="size-4" />
+							<input
+								accept=".pdf,application/pdf"
+								className="sr-only"
+								multiple
+								onChange={queue.addPdf}
+								type="file"
+							/>
+						</label>
+					</div>
+					<div className="m-2 h-px bg-white/8" />
+					{queue.storageError ? (
+						<p className="px-2 pb-2 text-red-300 text-xs">
+							{queue.storageError}
+						</p>
+					) : null}
 					<div className="space-y-4">
 						{groups.map((group) => (
 							// biome-ignore lint/a11y/noNoninteractiveElementInteractions: the menu provides a keyboard-accessible move action
@@ -73,19 +77,19 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 											aria-hidden="true"
 											className={`mr-1 size-3 text-white/30 transition-transform ${completedOpen ? "rotate-90" : ""}`}
 										/>
-										<span className="font-regular text-white/50 text-sm">
+										<span className="font-regular text-sm text-white/50">
 											{group.label}
 										</span>
-										<span className="ml-auto text-white/30 font-light text-sm">
+										<span className="ml-auto font-light text-sm text-white/30">
 											{group.pdfs.length}
 										</span>
 									</button>
 								) : (
 									<div className="flex items-center justify-between px-2 py-2">
-										<p className="font-regular text-white/50 text-sm">
+										<p className="font-regular text-sm text-white/50">
 											{group.label}
 										</p>
-										<span className="text-white/30 font-light text-sm">
+										<span className="font-light text-sm text-white/30">
 											{group.pdfs.length}
 										</span>
 									</div>
