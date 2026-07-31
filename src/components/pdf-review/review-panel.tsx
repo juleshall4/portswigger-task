@@ -1,3 +1,4 @@
+import { RiRefreshLine, RiSparkling2Line } from "@remixicon/react";
 import type { AnalysisStatus } from "./types";
 import type { useContractReview } from "./use-contract-review";
 
@@ -29,12 +30,21 @@ export function ReviewButton({ review }: ReviewButtonProps) {
 
 	return (
 		<button
-			className="absolute right-3 rounded-md bg-white px-3 py-2 font-medium text-black text-xs transition hover:bg-white/85 disabled:cursor-not-allowed disabled:opacity-40"
+			aria-label={getButtonLabel(review.status)}
+			className="icon-tooltip absolute right-3 flex size-8 items-center justify-center rounded-md bg-white text-black transition hover:bg-white/85 disabled:cursor-not-allowed disabled:opacity-40"
+			data-tooltip={getButtonLabel(review.status)}
 			disabled={!canStart}
 			onClick={review.start}
 			type="button"
 		>
-			{getButtonLabel(review.status)}
+			{review.status === "complete" ? (
+				<RiRefreshLine aria-hidden="true" className="size-4" />
+			) : (
+				<RiSparkling2Line
+					aria-hidden="true"
+					className={`size-4 ${review.status === "analyzing" ? "animate-pulse" : ""}`}
+				/>
+			)}
 		</button>
 	);
 }

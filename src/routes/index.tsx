@@ -33,7 +33,8 @@ function Home() {
 						aria-label={
 							sidebarOpen ? "Collapse PDF sidebar" : "Open PDF sidebar"
 						}
-						className="absolute left-3 rounded-md p-2 text-white/55 transition hover:bg-white/5 hover:text-white"
+						className="icon-tooltip absolute left-3 rounded-md p-2 text-white/55 transition hover:bg-white/5 hover:text-white"
+						data-tooltip={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
 						onClick={toggleSidebar}
 						type="button"
 					>

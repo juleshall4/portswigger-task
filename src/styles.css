@@ -21,3 +21,33 @@ body {
   color: #fff;
 	font-family: var(--font-sans);
 }
+
+.icon-tooltip::after {
+	position: absolute;
+	top: calc(100% + 0.375rem);
+	left: 50%;
+	z-index: 50;
+	padding: 0.25rem 0.375rem;
+	border-radius: 0.25rem;
+	background: var(--color-surface-tertiary);
+	color: rgb(255 255 255 / 70%);
+	font-size: 0.6875rem;
+	line-height: 1rem;
+	white-space: nowrap;
+	content: attr(data-tooltip);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateX(-50%) translateY(-0.125rem);
+	transition: opacity 120ms ease, transform 120ms ease;
+}
+
+.icon-tooltip:hover::after,
+.icon-tooltip:focus-visible::after {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+}
+
+.icon-tooltip[data-tooltip-side='top']::after {
+	top: auto;
+	bottom: calc(100% + 0.375rem);
+}

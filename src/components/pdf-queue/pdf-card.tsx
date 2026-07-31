@@ -35,10 +35,13 @@ export function PdfCard({ pdf, queue }: PdfCardProps) {
 						? `Mark ${pdf.name} completed`
 						: `Move ${pdf.name} back to active`
 				}
-				className="absolute top-0.5 right-8 flex size-7 items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
+				className="icon-tooltip absolute top-0.5 right-8 flex size-7 items-center justify-center rounded text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white focus-visible:opacity-100 group-hover:opacity-100"
 				data-pdf-action="move"
 				data-pdf-id={pdf.id}
 				data-pdf-status={pdf.status === "active" ? "completed" : "active"}
+				data-tooltip={
+					pdf.status === "active" ? "Mark complete" : "Move to active"
+				}
 				onClick={queue.handlePdfAction}
 				type="button"
 			>
@@ -47,9 +50,10 @@ export function PdfCard({ pdf, queue }: PdfCardProps) {
 
 			<button
 				aria-label={`Delete ${pdf.name}`}
-				className="absolute top-0.5 right-1 flex size-7 items-center justify-center rounded text-red-300/60 opacity-0 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
+				className="icon-tooltip absolute top-0.5 right-1 flex size-7 items-center justify-center rounded text-red-300/60 opacity-0 transition hover:bg-red-400/10 hover:text-red-300 focus-visible:opacity-100 group-hover:opacity-100"
 				data-pdf-action="delete"
 				data-pdf-id={pdf.id}
+				data-tooltip="Delete"
 				onClick={queue.handlePdfAction}
 				type="button"
 			>

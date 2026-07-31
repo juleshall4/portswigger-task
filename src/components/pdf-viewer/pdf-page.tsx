@@ -87,7 +87,7 @@ export function PdfPage({
 	if (failed) {
 		return (
 			<div
-				className="flex aspect-[3/4] shrink-0 items-center justify-center bg-white/5 text-sm text-white/45"
+				className="flex aspect-[3/4] shrink-0 items-center justify-center bg-white/5 text-sm text-white/45 transition-[width] duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] motion-reduce:transition-none"
 				style={{ width: `${42 * zoom}rem` }}
 			>
 				Page {pageNumber} could not be rendered.
@@ -97,7 +97,7 @@ export function PdfPage({
 
 	return (
 		<div
-			className="relative shrink-0 bg-white shadow-xl"
+			className="relative shrink-0 bg-white shadow-xl transition-[width] duration-200 ease-[cubic-bezier(0.34,1.35,0.64,1)] motion-reduce:transition-none"
 			style={{ width: `${42 * zoom}rem` }}
 		>
 			<canvas

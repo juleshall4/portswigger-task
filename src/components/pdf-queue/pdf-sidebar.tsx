@@ -38,7 +38,8 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 						<p className="font-regular text-sm text-white/85">Documents</p>
 						<label
 							aria-label="Add PDFs"
-							className="ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-white/85 transition hover:bg-white/8 hover:text-white"
+							className="icon-tooltip relative ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-white/85 transition hover:bg-white/8 hover:text-white"
+							data-tooltip="Add PDFs"
 						>
 							<RiAddLine aria-hidden="true" className="size-4" />
 							<input

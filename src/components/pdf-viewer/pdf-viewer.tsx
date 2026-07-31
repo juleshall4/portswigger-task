@@ -1,9 +1,10 @@
+import { RiAddLine, RiSubtractLine } from "@remixicon/react";
 import type { LenisOptions } from "lenis";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
 import { ReactLenis } from "lenis/react";
-import { useCallback, useEffect, useState, type WheelEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
 import { FindingNotice } from "./finding-notice";
@@ -42,14 +43,35 @@ export function PdfViewer({
 	const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [pages, setPages] = useState<ContractPage[]>([]);
+	const [viewer, setViewer] = useState<HTMLElement | null>(null);
 	const [zoom, setZoom] = useState(1);
-	const zoomPdf = useCallback((event: WheelEvent<HTMLDivElement>) => {
-		if (!event.ctrlKey) {
+	const zoomIn = useCallback(() => {
+		setZoom((current) => Math.min(2.5, current + 0.1));
+	}, []);
+	const zoomOut = useCallback(() => {
+		setZoom((current) => Math.max(0.6, current - 0.1));
+	}, []);
+
+	useEffect(() => {
+		if (!viewer) {
 			return;
 		}
-		event.preventDefault();
-		setZoom((current) => getNextZoom(current, event.deltaY));
-	}, []);
+
+		const zoomPdf = (event: WheelEvent) => {
+			if (!event.ctrlKey) {
+				return;
+			}
+			event.preventDefault();
+			event.stopPropagation();
+			setZoom((current) => getNextZoom(current, event.deltaY));
+		};
+
+		viewer.addEventListener("wheel", zoomPdf, {
+			capture: true,
+			passive: false,
+		});
+		return () => viewer.removeEventListener("wheel", zoomPdf, true);
+	}, [viewer]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -155,10 +177,12 @@ export function PdfViewer({
 		: "No items to review";
 
 	return (
-		<section className="relative min-h-0 min-w-0">
+		<section
+			className="relative min-h-0 min-w-0 overflow-hidden"
+			ref={setViewer}
+		>
 			<ReactLenis
 				className="h-full overflow-auto bg-surface-primary px-6 py-8"
-				onWheel={zoomPdf}
 				options={smoothScrollOptions}
 			>
 				{document ? (
@@ -189,6 +213,35 @@ export function PdfViewer({
 					</div>
 				)}
 			</ReactLenis>
+			{document ? (
+				<div className="absolute bottom-4 left-4 flex items-center rounded-lg bg-surface-tertiary/95 p-1 shadow-lg backdrop-blur">
+					<button
+						aria-label="Zoom out"
+						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+						data-tooltip="Zoom out"
+						data-tooltip-side="top"
+						disabled={zoom <= 0.6}
+						onClick={zoomOut}
+						type="button"
+					>
+						<RiSubtractLine aria-hidden="true" className="size-4" />
+					</button>
+					<span className="w-12 text-center text-white/70 text-xs">
+						{Math.round(zoom * 100)}%
+					</span>
+					<button
+						aria-label="Zoom in"
+						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
+						data-tooltip="Zoom in"
+						data-tooltip-side="top"
+						disabled={zoom >= 2.5}
+						onClick={zoomIn}
+						type="button"
+					>
+						<RiAddLine aria-hidden="true" className="size-4" />
+					</button>
+				</div>
+			) : null}
 			{documentFindings.length ? (
 				<div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-2">
 					{documentFindings.map((finding) => (
