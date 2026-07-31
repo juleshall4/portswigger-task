@@ -20,9 +20,6 @@ export const Route = createRootRoute({
 				content: "width=device-width, initial-scale=1",
 				name: "viewport",
 			},
-			{
-				title: "Contract review",
-			},
 		],
 	}),
 	shellComponent: RootDocument,

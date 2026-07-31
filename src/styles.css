@@ -1,6 +1,12 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 
+@theme {
+  --color-surface-primary: #202129;
+  --color-surface-secondary: #191A21;
+  --color-surface-tertiary: #131419;
+}
+
 html,
 body,
 #app {
@@ -9,7 +15,7 @@ body,
 
 body {
   margin: 0;
-  background: #000;
+  background: var(--color-surface-primary);
   color: #fff;
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
 }

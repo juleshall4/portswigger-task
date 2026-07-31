@@ -26,7 +26,7 @@ function PdfMenu({
 					Rename PDF
 				</label>
 				<input
-					className="w-full rounded border border-white/15 bg-black px-2 py-1.5 text-sm outline-none focus:border-white/40"
+					className="w-full rounded border border-white/15 bg-surface-primary px-2 py-1.5 text-sm outline-none focus:border-white/40"
 					id={`rename-${pdf.id}`}
 					onChange={onRenameChange}
 					value={renameValue}
@@ -132,7 +132,7 @@ export function PdfCard({ pdf, queue }: PdfCardProps) {
 			</button>
 
 			{menuOpen ? (
-				<div className="absolute top-9 right-1.5 z-10 w-40 rounded-md border border-white/10 bg-[#181818] p-1 shadow-xl">
+				<div className="absolute top-9 right-1.5 z-10 w-40 rounded-md border border-white/10 bg-surface-tertiary p-1 shadow-xl">
 					<PdfMenu
 						handleAction={queue.handlePdfAction}
 						onRenameChange={queue.updateRenameValue}
