@@ -4,13 +4,13 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
 import { ReactLenis } from "lenis/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
 import { FindingNotice } from "./finding-notice";
 import { PdfPage } from "./pdf-page";
 import { createTextSegments } from "./text-segments";
-import { getNextZoom } from "./zoom";
+import { getNextZoom, getSmoothedZoom } from "./zoom";
 
 interface PdfViewerProps {
 	completedFindingIds: string[];
@@ -45,12 +45,34 @@ export function PdfViewer({
 	const [pages, setPages] = useState<ContractPage[]>([]);
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
 	const [zoom, setZoom] = useState(1);
+	const [zoomTarget, setZoomTarget] = useState(1);
+	const zoomRef = useRef(1);
 	const zoomIn = useCallback(() => {
-		setZoom((current) => Math.min(2.5, current + 0.1));
+		setZoomTarget((current) => Math.min(2.5, current + 0.1));
 	}, []);
 	const zoomOut = useCallback(() => {
-		setZoom((current) => Math.max(0.6, current - 0.1));
+		setZoomTarget((current) => Math.max(0.6, current - 0.1));
 	}, []);
+
+	useEffect(() => {
+		if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			zoomRef.current = zoomTarget;
+			setZoom(zoomTarget);
+			return;
+		}
+
+		let frame: number;
+		const animate = () => {
+			const next = getSmoothedZoom(zoomRef.current, zoomTarget);
+			zoomRef.current = next;
+			setZoom(next);
+			if (next !== zoomTarget) {
+				frame = requestAnimationFrame(animate);
+			}
+		};
+		frame = requestAnimationFrame(animate);
+		return () => cancelAnimationFrame(frame);
+	}, [zoomTarget]);
 
 	useEffect(() => {
 		if (!viewer) {
@@ -63,7 +85,7 @@ export function PdfViewer({
 			}
 			event.preventDefault();
 			event.stopPropagation();
-			setZoom((current) => getNextZoom(current, event.deltaY));
+			setZoomTarget((current) => getNextZoom(current, event.deltaY));
 		};
 
 		viewer.addEventListener("wheel", zoomPdf, {
@@ -81,6 +103,8 @@ export function PdfViewer({
 		setError(null);
 		setPages([]);
 		setZoom(1);
+		setZoomTarget(1);
+		zoomRef.current = 1;
 
 		if (pdf) {
 			import("pdfjs-dist")
@@ -220,7 +244,7 @@ export function PdfViewer({
 						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
 						data-tooltip="Zoom out"
 						data-tooltip-side="top"
-						disabled={zoom <= 0.6}
+						disabled={zoomTarget <= 0.6}
 						onClick={zoomOut}
 						type="button"
 					>
@@ -234,7 +258,7 @@ export function PdfViewer({
 						className="icon-tooltip relative flex size-8 items-center justify-center rounded-md text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"
 						data-tooltip="Zoom in"
 						data-tooltip-side="top"
-						disabled={zoom >= 2.5}
+						disabled={zoomTarget >= 2.5}
 						onClick={zoomIn}
 						type="button"
 					>
