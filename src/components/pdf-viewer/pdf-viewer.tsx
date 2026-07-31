@@ -10,7 +10,7 @@ export function PdfViewer({ pdf }: PdfViewerProps) {
 			<div className="min-h-0 flex-1">
 				{pdf ? (
 					<iframe
-						className="h-full w-full border-0"
+						className="h-full w-full border-0 bg-surface-primary"
 						src={`${pdf.url}#toolbar=0&navpanes=0`}
 						title={`Preview of ${pdf.name}`}
 					/>

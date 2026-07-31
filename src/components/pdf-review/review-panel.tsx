@@ -6,7 +6,7 @@ interface ReviewPanelProps {
 
 export function ReviewPanel({ pdf }: ReviewPanelProps) {
 	return (
-		<aside className="flex min-h-0 flex-col border-white/10 border-l-[0.5px] bg-surface-primary">
+		<aside className="flex min-h-0 flex-col bg-surface-primary">
 			<div className="p-5">
 				{pdf ? (
 					<>
