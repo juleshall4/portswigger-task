@@ -7,6 +7,15 @@ export function getSmoothedZoom(current: number, target: number) {
 	return Math.abs(target - next) < 0.001 ? target : next;
 }
 
+export function getFindingFitZoom(viewerWidth: number, rootFontSize: number) {
+	const availablePageWidth = viewerWidth / rootFontSize - 21.75;
+	return Math.min(2.5, Math.max(0.6, availablePageWidth / 42));
+}
+
+export function getFindingTargetZoom(current: number, fit: number) {
+	return current < fit * 0.75 ? Math.min(1, fit) : Math.min(current, fit);
+}
+
 export function getAnchoredScroll(
 	anchor: number,
 	scrollHeight: number,

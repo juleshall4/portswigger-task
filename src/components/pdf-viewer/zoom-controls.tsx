@@ -8,7 +8,7 @@ interface ZoomControlsProps {
 
 export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
 	return (
-		<div className="absolute left-12 flex items-center rounded-md bg-white/4 p-0.5">
+		<div className="flex items-center rounded-md bg-white/4 p-0.5">
 			<button
 				aria-label="Zoom out"
 				className="icon-tooltip relative flex size-7 items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:opacity-30"

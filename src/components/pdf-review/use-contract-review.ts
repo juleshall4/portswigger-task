@@ -15,6 +15,8 @@ interface AnalysisResult {
 const pendingAnalyses = new Map<string, Promise<AnalysisResult>>();
 
 export function useContractReview(pdf: QueuedPdf | null) {
+	const pdfId = pdf?.id;
+	const pdfName = pdf?.name;
 	const cacheReady = useRef(false);
 	const requestId = useRef(0);
 	const pages = useRef<ContractPage[]>([]);
@@ -32,10 +34,10 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		setAnalysis(null);
 		setError(null);
 		setStorageError(null);
-		setStatus(pdf ? "extracting" : "idle");
+		setStatus(pdfId ? "extracting" : "idle");
 
-		if (pdf) {
-			loadStoredAnalysis(pdf.id)
+		if (pdfId) {
+			loadStoredAnalysis(pdfId)
 				.then((storedAnalysis) => {
 					if (requestId.current !== currentRequest) {
 						return;
@@ -55,21 +57,11 @@ export function useContractReview(pdf: QueuedPdf | null) {
 					}
 				});
 		}
-	}, [pdf]);
-
-	useEffect(() => {
-		if (!(analysis && pdf)) {
-			return;
-		}
-
-		saveStoredAnalysis(pdf.id, analysis)
-			.then(() => setStorageError(null))
-			.catch(() => setStorageError("This review could not be saved locally."));
-	}, [analysis, pdf]);
+	}, [pdfId]);
 
 	const run = useCallback(
 		async (nextPages: ContractPage[]) => {
-			if (!pdf) {
+			if (!(pdfId && pdfName)) {
 				return;
 			}
 
@@ -80,21 +72,21 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			setError(null);
 			setStatus("analyzing");
 			setProcessingIds((current) =>
-				current.includes(pdf.id) ? current : [...current, pdf.id]
+				current.includes(pdfId) ? current : [...current, pdfId]
 			);
 
 			try {
-				await loadStoredAnalysis(pdf.id).catch(() => {
+				await loadStoredAnalysis(pdfId).catch(() => {
 					throw new Error(
 						"Local storage is unavailable. Analysis was stopped before making a paid request."
 					);
 				});
 
-				let pending = pendingAnalyses.get(pdf.id);
+				let pending = pendingAnalyses.get(pdfId);
 				if (!pending) {
 					pending = analyzeContract({
 						data: {
-							documentName: pdf.name,
+							documentName: pdfName,
 							pages: nextPages.map((page) => ({
 								pageNumber: page.pageNumber,
 								segments: page.segments.map(({ id, text }) => ({ id, text })),
@@ -102,7 +94,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 						},
 					}).then(async (freshAnalysis) => {
 						try {
-							await saveStoredAnalysis(pdf.id, freshAnalysis);
+							await saveStoredAnalysis(pdfId, freshAnalysis);
 							return { analysis: freshAnalysis, storageError: null };
 						} catch {
 							return {
@@ -111,11 +103,11 @@ export function useContractReview(pdf: QueuedPdf | null) {
 							};
 						}
 					});
-					pendingAnalyses.set(pdf.id, pending);
+					pendingAnalyses.set(pdfId, pending);
 				}
 
 				const result = await pending.finally(() =>
-					pendingAnalyses.delete(pdf.id)
+					pendingAnalyses.delete(pdfId)
 				);
 
 				if (requestId.current === currentRequest) {
@@ -131,10 +123,10 @@ export function useContractReview(pdf: QueuedPdf | null) {
 					setStatus("error");
 				}
 			} finally {
-				setProcessingIds((current) => current.filter((id) => id !== pdf.id));
+				setProcessingIds((current) => current.filter((id) => id !== pdfId));
 			}
 		},
-		[pdf]
+		[pdfId, pdfName]
 	);
 
 	const prepare = useCallback((nextPages: ContractPage[]) => {

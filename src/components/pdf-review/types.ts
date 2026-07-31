@@ -22,6 +22,7 @@ export interface ContractFinding {
 	id: string;
 	quote: string;
 	segmentIds: string[];
+	summary: string;
 	title: string;
 }
 

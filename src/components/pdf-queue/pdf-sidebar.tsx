@@ -1,6 +1,7 @@
-import { RiAddLine, RiArrowRightSLine } from "@remixicon/react";
+import { RiAddLine } from "@remixicon/react";
 import { useCallback, useState } from "react";
 import { PdfCard } from "./pdf-card";
+import { PdfGroupHeader } from "./pdf-group-header";
 import type { usePdfQueue } from "./use-pdf-queue";
 
 interface PdfSidebarProps {
@@ -10,17 +11,27 @@ interface PdfSidebarProps {
 
 export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 	const [completedOpen, setCompletedOpen] = useState(false);
+	const [inReviewOpen, setInReviewOpen] = useState(true);
 	const toggleCompleted = useCallback(() => {
 		setCompletedOpen((open) => !open);
 	}, []);
+	const toggleInReview = useCallback(() => {
+		setInReviewOpen((open) => !open);
+	}, []);
 	const groups = [
 		{
-			label: "In Progress",
+			archiveName: "in-review-documents.zip",
+			label: "In Review",
+			onToggle: toggleInReview,
+			open: inReviewOpen,
 			pdfs: queue.pdfs.filter((pdf) => pdf.status === "active"),
 			status: "active",
 		},
 		{
+			archiveName: "completed-documents.zip",
 			label: "Completed",
+			onToggle: toggleCompleted,
+			open: completedOpen,
 			pdfs: queue.pdfs.filter((pdf) => pdf.status === "completed"),
 			status: "completed",
 		},
@@ -68,37 +79,16 @@ export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 								onDragOver={queue.allowPdfDrop}
 								onDrop={queue.dropPdf}
 							>
-								{group.status === "completed" ? (
-									<button
-										aria-expanded={completedOpen}
-										className="flex w-full items-center px-2 py-2 text-left"
-										onClick={toggleCompleted}
-										type="button"
-									>
-										<RiArrowRightSLine
-											aria-hidden="true"
-											className={`mr-1 size-3 text-white/30 transition-transform ${completedOpen ? "rotate-90" : ""}`}
-										/>
-										<span className="font-regular text-sm text-white/50">
-											{group.label}
-										</span>
-										<span className="ml-auto font-light text-sm text-white/30">
-											{group.pdfs.length}
-										</span>
-									</button>
-								) : (
-									<div className="flex items-center justify-between px-2 py-2">
-										<p className="font-regular text-sm text-white/50">
-											{group.label}
-										</p>
-										<span className="font-light text-sm text-white/30">
-											{group.pdfs.length}
-										</span>
-									</div>
-								)}
+								<PdfGroupHeader
+									archiveName={group.archiveName}
+									label={group.label}
+									onToggle={group.onToggle}
+									open={group.open}
+									pdfs={group.pdfs}
+								/>
 
 								<ul
-									className={`space-y-1 rounded-md ${group.status === "completed" && !completedOpen ? "hidden" : ""}`}
+									className={`space-y-1 rounded-md ${group.open ? "" : "hidden"}`}
 								>
 									{group.pdfs.map((pdf) => (
 										<PdfCard

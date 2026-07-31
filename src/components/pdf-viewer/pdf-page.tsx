@@ -1,30 +1,48 @@
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
-import { useEffect, useRef, useState } from "react";
+import {
+	type MouseEvent,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import { FindingCard } from "./finding-card";
 import { FindingNotice } from "./finding-notice";
 
 interface PdfPageProps {
+	activeFindingId: string | null;
 	completedFindingIds: string[];
 	document: PDFDocumentProxy;
 	findings: ContractFinding[];
-	onToggleFinding: (findingId: string) => void;
+	onApproveFinding: (findingId: string) => void;
+	onNextFinding: () => void;
+	onPreviousFinding: () => void;
+	onSelectFinding: (findingId: string) => void;
 	pageNumber: number;
 	segments: TextSegment[];
+	showHighlights: boolean;
 	zoom: number;
 }
 
 const highlightClass = {
 	ignore: "bg-slate-300/70 ring-slate-400/15",
-	look: "bg-amber-300/35 ring-amber-400/40",
+	look: "bg-amber-200/25 ring-amber-300/30",
+	selectedLook: "bg-amber-400/35 ring-amber-500/50",
 } as const;
 
 export function PdfPage({
+	activeFindingId,
 	completedFindingIds,
 	document,
 	findings,
-	onToggleFinding,
+	onApproveFinding,
+	onNextFinding,
+	onPreviousFinding,
+	onSelectFinding,
 	pageNumber,
 	segments,
+	showHighlights,
 	zoom,
 }: PdfPageProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -40,6 +58,15 @@ export function PdfPage({
 				.filter((segment): segment is TextSegment => Boolean(segment)),
 		}))
 		.filter((highlight) => highlight.segments.length);
+	const showFinding = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) => {
+			const { findingId } = event.currentTarget.dataset;
+			if (findingId) {
+				onSelectFinding(findingId);
+			}
+		},
+		[onSelectFinding]
+	);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -109,34 +136,75 @@ export function PdfPage({
 			<div className="pointer-events-none absolute inset-0">
 				{highlights.map(({ finding, segments: findingSegments }) => {
 					const completed = completedFindingIds.includes(finding.id);
+					const selected = activeFindingId === finding.id;
 					const [firstSegment] = findingSegments;
+					let lookClass: string = highlightClass.look;
+					if (completed) {
+						lookClass = "bg-emerald-300/25 ring-emerald-400/30";
+					}
+					if (selected) {
+						lookClass = highlightClass.selectedLook;
+					}
 					return (
 						<span className="group/highlight contents" key={finding.id}>
-							{findingSegments.map((segment) => (
-								<span
-									aria-hidden="true"
-									className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${completed && finding.category === "look" ? "bg-emerald-300/25 ring-emerald-400/30" : highlightClass[finding.category]}`}
-									key={segment.id}
-									style={{
-										height: `${segment.rect.height * 100}%`,
-										left: `${segment.rect.left * 100}%`,
-										top: `${segment.rect.top * 100}%`,
-										width: `${segment.rect.width * 100}%`,
-									}}
-								/>
-							))}
-							{finding.category === "look" &&
+							{findingSegments.map((segment) => {
+								const style = {
+									height: `${segment.rect.height * 100}%`,
+									left: `${segment.rect.left * 100}%`,
+									top: `${segment.rect.top * 100}%`,
+									width: `${segment.rect.width * 100}%`,
+								};
+								if (finding.category === "ignore") {
+									return showHighlights ? (
+										<span
+											aria-hidden="true"
+											className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass.ignore}`}
+											key={segment.id}
+											style={style}
+										/>
+									) : null;
+								}
+								return showHighlights ? (
+									<button
+										aria-label={`Show details for ${finding.title}`}
+										className={`pointer-events-auto absolute cursor-pointer rounded-sm ring-1 transition-colors ${lookClass}`}
+										data-finding-id={finding.id}
+										data-finding-interaction
+										key={segment.id}
+										onClick={showFinding}
+										style={style}
+										type="button"
+									/>
+								) : null;
+							})}
+							{showHighlights &&
+							finding.category === "look" &&
 							firstSegment.id === finding.segmentIds[0] ? (
-								<FindingNotice
-									className="absolute"
-									completed={completed}
-									finding={finding}
-									onToggle={onToggleFinding}
-									style={{
-										left: "calc(100% + 0.75rem)",
-										top: `${firstSegment.rect.top * 100}%`,
-									}}
-								/>
+								<>
+									<FindingNotice
+										className="absolute"
+										completed={completed}
+										finding={finding}
+										onSelect={onSelectFinding}
+										style={{
+											left: "calc(100% + 0.75rem)",
+											top: `${firstSegment.rect.top * 100}%`,
+										}}
+									/>
+									{selected ? (
+										<FindingCard
+											completed={completed}
+											finding={finding}
+											onApprove={onApproveFinding}
+											onNext={onNextFinding}
+											onPrevious={onPreviousFinding}
+											style={{
+												left: "calc(100% + 2.5rem)",
+												top: `${firstSegment.rect.top * 100}%`,
+											}}
+										/>
+									) : null}
+								</>
 							) : null}
 						</span>
 					);

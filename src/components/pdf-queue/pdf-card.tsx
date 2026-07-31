@@ -1,4 +1,5 @@
 import {
+	RiCheckboxBlankCircleLine,
 	RiCheckboxCircleLine,
 	RiDeleteBinLine,
 	RiLoader4Line,
@@ -15,6 +16,24 @@ interface PdfCardProps {
 export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 	return (
 		<li className="group relative">
+			<button
+				aria-pressed={queue.selectedId === pdf.id}
+				className={`flex w-full items-center rounded-lg py-1.5 pr-16 pl-2.5 text-left transition-colors ${
+					queue.selectedId === pdf.id
+						? "bg-white/4 text-white"
+						: "text-white/75 hover:bg-white/4 hover:text-white"
+				}`}
+				data-pdf-id={pdf.id}
+				draggable
+				onClick={queue.selectPdf}
+				onDragStart={queue.startPdfDrag}
+				type="button"
+			>
+				{pdf.unread ? <span className="sr-only">Unread</span> : null}
+				<span className="min-w-0 flex-1 truncate font-regular text-[14px]">
+					{pdf.name}
+				</span>
+			</button>
 			{processing ? (
 				<span
 					aria-label="AI is filtering this document"
@@ -26,25 +45,6 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 				</span>
 			) : (
 				<>
-					<button
-						aria-pressed={queue.selectedId === pdf.id}
-						className={`flex w-full items-center rounded-lg py-1.5 pr-16 pl-2.5 text-left transition-colors ${
-							queue.selectedId === pdf.id
-								? "bg-white/4 text-white"
-								: "text-white/65 hover:bg-white/4 hover:text-white/80"
-						}`}
-						data-pdf-id={pdf.id}
-						draggable
-						onClick={queue.selectPdf}
-						onDragStart={queue.startPdfDrag}
-						type="button"
-					>
-						{pdf.unread ? <span className="sr-only">Unread</span> : null}
-						<span className="min-w-0 flex-1 truncate font-regular text-[14px]">
-							{pdf.name}
-						</span>
-					</button>
-
 					<button
 						aria-label={
 							pdf.status === "active"
@@ -61,7 +61,14 @@ export function PdfCard({ pdf, processing, queue }: PdfCardProps) {
 						onClick={queue.handlePdfAction}
 						type="button"
 					>
-						<RiCheckboxCircleLine aria-hidden="true" className="size-4" />
+						{pdf.status === "active" ? (
+							<RiCheckboxCircleLine aria-hidden="true" className="size-4" />
+						) : (
+							<RiCheckboxBlankCircleLine
+								aria-hidden="true"
+								className="size-4"
+							/>
+						)}
 					</button>
 
 					<button

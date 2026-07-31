@@ -1,4 +1,4 @@
-import { RiSidebarFoldLine, RiSidebarUnfoldLine } from "@remixicon/react";
+import { RiDownloadLine, RiMarkPenFill } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	type KeyboardEvent,
@@ -17,6 +17,7 @@ import { AnalysisOverlay } from "../components/pdf-review/analysis-overlay";
 import { ReviewButton } from "../components/pdf-review/review-panel";
 import { useContractReview } from "../components/pdf-review/use-contract-review";
 import { useReviewProgress } from "../components/pdf-review/use-review-progress";
+import { EditablePdfTitle } from "../components/pdf-viewer/editable-pdf-title";
 import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
 import { ZoomControls } from "../components/pdf-viewer/zoom-controls";
 
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
 	const [resizingSidebar, setResizingSidebar] = useState(false);
-	const [sidebarOpen, setSidebarOpen] = useState(true);
+	const [highlightsVisible, setHighlightsVisible] = useState(true);
 	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);
 	const [zoomTarget, setZoomTarget] = useState(1);
 	const queue = usePdfQueue();
@@ -39,14 +40,14 @@ function Home() {
 	const processingSelectedPdf = selectedPdf
 		? review.processingIds.includes(selectedPdf.id)
 		: false;
-	const toggleSidebar = useCallback(() => {
-		setSidebarOpen((open) => !open);
-	}, []);
 	const zoomIn = useCallback(() => {
 		setZoomTarget((current) => Math.min(2.5, current + 0.1));
 	}, []);
 	const zoomOut = useCallback(() => {
 		setZoomTarget((current) => Math.max(0.6, current - 0.1));
+	}, []);
+	const toggleHighlights = useCallback(() => {
+		setHighlightsVisible((visible) => !visible);
 	}, []);
 	const startSidebarResize = useCallback(
 		(event: PointerEvent<HTMLButtonElement>) => {
@@ -97,62 +98,78 @@ function Home() {
 		<main
 			className={`relative grid h-screen overflow-hidden bg-surface-primary text-white/80 ${resizingSidebar ? "" : "transition-[grid-template-columns] duration-200"}`}
 			style={{
-				gridTemplateColumns: sidebarOpen
-					? `${sidebarWidth}px minmax(0, 1fr)`
-					: "0 minmax(0, 1fr)",
+				gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)`,
 			}}
 		>
 			<PdfSidebar processingPdfIds={review.processingIds} queue={queue} />
-			{sidebarOpen ? (
-				<button
-					aria-label="Resize sidebar"
-					className="absolute inset-y-0 z-40 w-2 -translate-x-1/2 cursor-col-resize touch-none"
-					onKeyDown={resizeSidebarWithKeyboard}
-					onPointerDown={startSidebarResize}
-					style={{ left: sidebarWidth }}
-					type="button"
-				>
-					<span
-						aria-hidden="true"
-						className={`absolute inset-y-0 left-1/2 w-px transition-colors ${resizingSidebar ? "bg-white/25" : "bg-transparent hover:bg-white/15"}`}
-					/>
-				</button>
-			) : null}
+			<button
+				aria-label="Resize sidebar"
+				className="absolute inset-y-0 z-40 w-2 -translate-x-1/2 cursor-col-resize touch-none"
+				onKeyDown={resizeSidebarWithKeyboard}
+				onPointerDown={startSidebarResize}
+				style={{ left: sidebarWidth }}
+				type="button"
+			>
+				<span
+					aria-hidden="true"
+					className={`absolute inset-y-0 left-1/2 w-px transition-colors ${resizingSidebar ? "bg-white/25" : "bg-transparent hover:bg-white/15"}`}
+				/>
+			</button>
 			<section className="relative flex min-h-0 min-w-0 flex-col">
 				<header className="relative flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
-					<button
-						aria-controls="pdf-sidebar"
-						aria-expanded={sidebarOpen}
-						aria-label={
-							sidebarOpen ? "Collapse PDF sidebar" : "Open PDF sidebar"
-						}
-						className="icon-tooltip absolute left-3 rounded-md p-2 text-white/70 transition hover:bg-white/5 hover:text-white"
-						data-tooltip={sidebarOpen ? "Collapse sidebar" : "Open sidebar"}
-						onClick={toggleSidebar}
-						type="button"
-					>
-						{sidebarOpen ? (
-							<RiSidebarFoldLine aria-hidden="true" className="size-4" />
-						) : (
-							<RiSidebarUnfoldLine aria-hidden="true" className="size-4" />
-						)}
-					</button>
 					{selectedPdf ? (
-						<ZoomControls
-							onZoomIn={zoomIn}
-							onZoomOut={zoomOut}
-							zoom={zoomTarget}
-						/>
+						<div className="absolute left-3">
+							<ZoomControls
+								onZoomIn={zoomIn}
+								onZoomOut={zoomOut}
+								zoom={zoomTarget}
+							/>
+						</div>
 					) : null}
-					<p className="truncate font-light text-sm">
-						{selectedPdf?.name ?? "Document preview"}
-					</p>
-					{review.analysis ? (
-						<ReviewButton
-							disabled={progress.completedIds.length === 0}
-							onReset={progress.clearCompleted}
+					{selectedPdf ? (
+						<EditablePdfTitle
+							id={selectedPdf.id}
+							name={selectedPdf.name}
+							onRename={queue.renamePdf}
 						/>
-					) : null}
+					) : (
+						<p className="font-regular text-sm">Document preview</p>
+					)}
+					<div className="absolute right-3 flex items-center">
+						{review.analysis ? (
+							<>
+								<button
+									aria-label={
+										highlightsVisible ? "Hide highlights" : "Show highlights"
+									}
+									aria-pressed={highlightsVisible}
+									className={`icon-tooltip relative flex size-8 items-center justify-center rounded-md transition hover:bg-white/15 ${highlightsVisible ? "text-amber-300" : "text-white/35"}`}
+									data-tooltip={
+										highlightsVisible ? "Hide highlights" : "Show highlights"
+									}
+									onClick={toggleHighlights}
+									type="button"
+								>
+									<RiMarkPenFill aria-hidden="true" className="size-4" />
+								</button>
+								<ReviewButton
+									disabled={progress.completedIds.length === 0}
+									onReset={progress.clearCompleted}
+								/>
+							</>
+						) : null}
+						{selectedPdf ? (
+							<button
+								aria-label="Export review"
+								className="ml-1 flex h-8 items-center gap-1.5 rounded-md bg-white/6 px-2.5 text-white/45 text-xs"
+								disabled
+								type="button"
+							>
+								Export
+								<RiDownloadLine aria-hidden="true" className="size-3.5" />
+							</button>
+						) : null}
+					</div>
 					<div
 						aria-hidden="true"
 						className="absolute right-4 bottom-0 left-4 h-px bg-white/8"
@@ -167,7 +184,9 @@ function Home() {
 					onToggleFinding={progress.toggleComplete}
 					pdf={selectedPdf ?? null}
 					progressError={progressError ?? null}
+					reviewFindings={progress.findings}
 					setZoomTarget={setZoomTarget}
+					showHighlights={highlightsVisible}
 					zoomTarget={zoomTarget}
 				/>
 				{processingSelectedPdf ? <AnalysisOverlay /> : null}

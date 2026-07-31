@@ -16,3 +16,10 @@ export function movePdf(
 ) {
 	return pdfs.map((pdf) => (pdf.id === id ? { ...pdf, status } : pdf));
 }
+
+export function renamePdf(pdfs: QueuedPdf[], id: string, nextName: string) {
+	const name = nextName.trim();
+	return name
+		? pdfs.map((pdf) => (pdf.id === id ? { ...pdf, name } : pdf))
+		: pdfs;
+}

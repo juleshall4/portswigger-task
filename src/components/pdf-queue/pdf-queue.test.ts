@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { movePdf } from "./types";
+import { movePdf, renamePdf } from "./types";
 
 const pdfs = [
 	{
@@ -28,3 +28,5 @@ assert.deepEqual(
 	movePdf(pdfs, "one", "completed").map((pdf) => pdf.status),
 	["completed", "active"]
 );
+assert.equal(renamePdf(pdfs, "one", " Renamed.pdf ")[0]?.name, "Renamed.pdf");
+assert.equal(renamePdf(pdfs, "one", "   "), pdfs);

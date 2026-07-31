@@ -7,7 +7,7 @@ import type {
 
 const DATABASE_NAME = "portswigger-contract-review";
 const DATABASE_VERSION = 3;
-const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v4";
+const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v6";
 
 interface StoredPdf extends Omit<QueuedPdf, "url"> {
 	position: number;
@@ -133,6 +133,7 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 			id?: unknown;
 			quote?: unknown;
 			segmentIds?: unknown;
+			summary?: unknown;
 			title?: unknown;
 		};
 		const category = normalizeCategory(finding.category);
@@ -144,6 +145,7 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 				typeof finding.quote === "string" &&
 				Array.isArray(finding.segmentIds) &&
 				finding.segmentIds.every((id) => typeof id === "string") &&
+				typeof finding.summary === "string" &&
 				typeof finding.title === "string"
 			)
 		) {
@@ -156,6 +158,7 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 				id: finding.id,
 				quote: finding.quote,
 				segmentIds: finding.segmentIds,
+				summary: finding.summary,
 				title: finding.title,
 			},
 		];

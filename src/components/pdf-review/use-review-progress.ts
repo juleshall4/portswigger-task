@@ -26,12 +26,60 @@ function findingPosition(finding: ContractFinding) {
 
 export function sortFindings(findings: ContractFinding[]) {
 	return findings
-		.filter((finding) => finding.category === "look")
+		.filter(
+			(finding) => finding.category === "look" && finding.segmentIds.length > 0
+		)
 		.sort((left, right) => {
 			const [leftPage, leftSegment] = findingPosition(left);
 			const [rightPage, rightSegment] = findingPosition(right);
 			return leftPage - rightPage || leftSegment - rightSegment;
 		});
+}
+
+export function getNextUnapprovedFindingId(
+	findings: ContractFinding[],
+	completedIds: string[],
+	currentId: string
+) {
+	const currentIndex = findings.findIndex(
+		(finding) => finding.id === currentId
+	);
+	const completed = new Set(completedIds);
+	for (let offset = 1; offset < findings.length; offset += 1) {
+		const finding = findings[(currentIndex + offset) % findings.length];
+		if (finding && !completed.has(finding.id)) {
+			return finding.id;
+		}
+	}
+	return null;
+}
+
+export function getNextFindingId(
+	findings: ContractFinding[],
+	currentId: string | null
+) {
+	if (!findings.length) {
+		return null;
+	}
+	const currentIndex = findings.findIndex(
+		(finding) => finding.id === currentId
+	);
+	return findings[(currentIndex + 1) % findings.length]?.id ?? null;
+}
+
+export function getPreviousFindingId(
+	findings: ContractFinding[],
+	currentId: string | null
+) {
+	if (!findings.length) {
+		return null;
+	}
+	const currentIndex = findings.findIndex(
+		(finding) => finding.id === currentId
+	);
+	return (
+		findings[(currentIndex - 1 + findings.length) % findings.length]?.id ?? null
+	);
 }
 
 export function useReviewProgress(

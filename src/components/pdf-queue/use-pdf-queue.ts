@@ -12,7 +12,11 @@ import {
 	loadStoredPdfs,
 	replaceStoredPdfs,
 } from "../../storage/pdf-storage";
-import { movePdf, type QueuedPdf } from "./types";
+import {
+	movePdf,
+	type QueuedPdf,
+	renamePdf as renamePdfInQueue,
+} from "./types";
 
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
@@ -126,6 +130,9 @@ export function usePdfQueue() {
 			current.map((pdf) => (pdf.id === id ? { ...pdf, unread: false } : pdf))
 		);
 	}, []);
+	const renamePdf = useCallback((id: string, nextName: string) => {
+		setPdfs((current) => renamePdfInQueue(current, id, nextName));
+	}, []);
 
 	const handlePdfAction = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
@@ -196,6 +203,7 @@ export function usePdfQueue() {
 		dropPdf,
 		handlePdfAction,
 		pdfs,
+		renamePdf,
 		selectedId,
 		selectedPdf,
 		selectPdf,

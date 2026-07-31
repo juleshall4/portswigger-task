@@ -71,6 +71,28 @@ body {
 	animation: filtering-progress 1.4s ease-in-out infinite;
 }
 
+.pdf-scrollbar {
+	scrollbar-color: rgb(255 255 255 / 14%) transparent;
+	scrollbar-width: thin;
+}
+
+.pdf-scrollbar::-webkit-scrollbar {
+	width: 5px;
+}
+
+.pdf-scrollbar::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.pdf-scrollbar::-webkit-scrollbar-thumb {
+	border-radius: 999px;
+	background: rgb(255 255 255 / 14%);
+}
+
+.pdf-scrollbar::-webkit-scrollbar-thumb:hover {
+	background: rgb(255 255 255 / 22%);
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.filtering-progress {
 		animation: none;
