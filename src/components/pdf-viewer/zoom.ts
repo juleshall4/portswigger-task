@@ -6,3 +6,11 @@ export function getSmoothedZoom(current: number, target: number) {
 	const next = current + (target - current) * 0.2;
 	return Math.abs(target - next) < 0.001 ? target : next;
 }
+
+export function getAnchoredScroll(
+	anchor: number,
+	scrollHeight: number,
+	viewportY: number
+) {
+	return Math.max(0, anchor * scrollHeight - viewportY);
+}

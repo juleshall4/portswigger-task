@@ -110,6 +110,7 @@ export function useReviewProgress(
 	}, []);
 
 	return {
+		allFindings: analysis?.findings ?? [],
 		completedIds,
 		findings,
 		storageError,

@@ -1,7 +1,17 @@
 import { RiSidebarFoldLine, RiSidebarUnfoldLine } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import {
+	type KeyboardEvent,
+	type PointerEvent,
+	useCallback,
+	useEffect,
+	useState,
+} from "react";
 import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
+import {
+	getSidebarWidth,
+	MIN_SIDEBAR_WIDTH,
+} from "../components/pdf-queue/sidebar-width";
 import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
 import { ReviewButton } from "../components/pdf-review/review-panel";
 import { useContractReview } from "../components/pdf-review/use-contract-review";
@@ -11,20 +21,91 @@ import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
 export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
+	const [resizingSidebar, setResizingSidebar] = useState(false);
 	const [sidebarOpen, setSidebarOpen] = useState(true);
+	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);
 	const queue = usePdfQueue();
 	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
 	const review = useContractReview(selectedPdf ?? null);
 	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
+	const progressError = [
+		progress.storageError,
+		review.storageError,
+		review.error,
+	].find((error) => error !== null);
 	const toggleSidebar = useCallback(() => {
 		setSidebarOpen((open) => !open);
 	}, []);
+	const startSidebarResize = useCallback(
+		(event: PointerEvent<HTMLButtonElement>) => {
+			event.preventDefault();
+			setResizingSidebar(true);
+		},
+		[]
+	);
+	const resizeSidebarWithKeyboard = useCallback(
+		(event: KeyboardEvent<HTMLButtonElement>) => {
+			if (!(event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+				return;
+			}
+			event.preventDefault();
+			const direction = event.key === "ArrowLeft" ? -16 : 16;
+			setSidebarWidth((current) =>
+				getSidebarWidth(current + direction, globalThis.innerWidth)
+			);
+		},
+		[]
+	);
+
+	useEffect(() => {
+		if (!resizingSidebar) {
+			return;
+		}
+
+		const resize = (event: globalThis.PointerEvent) => {
+			setSidebarWidth(getSidebarWidth(event.clientX, globalThis.innerWidth));
+		};
+		const stop = () => setResizingSidebar(false);
+		const previousCursor = document.body.style.cursor;
+		const previousSelection = document.body.style.userSelect;
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
+		globalThis.addEventListener("pointermove", resize);
+		globalThis.addEventListener("pointerup", stop, { once: true });
+
+		return () => {
+			document.body.style.cursor = previousCursor;
+			document.body.style.userSelect = previousSelection;
+			globalThis.removeEventListener("pointermove", resize);
+			globalThis.removeEventListener("pointerup", stop);
+		};
+	}, [resizingSidebar]);
 
 	return (
 		<main
-			className={`grid h-screen overflow-hidden bg-surface-primary text-white/80 transition-[grid-template-columns] duration-200 ${sidebarOpen ? "grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]" : "grid-cols-[0_minmax(0,1fr)]"}`}
+			className={`relative grid h-screen overflow-hidden bg-surface-primary text-white/80 ${resizingSidebar ? "" : "transition-[grid-template-columns] duration-200"}`}
+			style={{
+				gridTemplateColumns: sidebarOpen
+					? `${sidebarWidth}px minmax(0, 1fr)`
+					: "0 minmax(0, 1fr)",
+			}}
 		>
 			<PdfSidebar queue={queue} />
+			{sidebarOpen ? (
+				<button
+					aria-label="Resize sidebar"
+					className="absolute inset-y-0 z-40 w-2 -translate-x-1/2 cursor-col-resize touch-none"
+					onKeyDown={resizeSidebarWithKeyboard}
+					onPointerDown={startSidebarResize}
+					style={{ left: sidebarWidth }}
+					type="button"
+				>
+					<span
+						aria-hidden="true"
+						className={`absolute inset-y-0 left-1/2 w-px transition-colors ${resizingSidebar ? "bg-white/25" : "bg-transparent hover:bg-white/15"}`}
+					/>
+				</button>
+			) : null}
 			<section className="flex min-h-0 min-w-0 flex-col">
 				<header className="relative flex h-14 shrink-0 items-center justify-center bg-surface-tertiary px-5 text-center">
 					<button
@@ -51,15 +132,13 @@ function Home() {
 				</header>
 				<PdfViewer
 					completedFindingIds={progress.completedIds}
-					findings={review.analysis?.findings ?? []}
+					findings={progress.allFindings}
 					hasReview={Boolean(review.analysis)}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
 					onToggleFinding={progress.toggleComplete}
 					pdf={selectedPdf ?? null}
-					progressError={
-						progress.storageError ?? review.storageError ?? review.error
-					}
+					progressError={progressError ?? null}
 				/>
 			</section>
 		</main>

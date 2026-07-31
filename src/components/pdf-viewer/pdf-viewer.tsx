@@ -3,14 +3,20 @@ import type { LenisOptions } from "lenis";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
-import { ReactLenis } from "lenis/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type LenisRef, ReactLenis } from "lenis/react";
+import {
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
 import { FindingNotice } from "./finding-notice";
 import { PdfPage } from "./pdf-page";
 import { createTextSegments } from "./text-segments";
-import { getNextZoom, getSmoothedZoom } from "./zoom";
+import { getAnchoredScroll, getNextZoom, getSmoothedZoom } from "./zoom";
 
 interface PdfViewerProps {
 	completedFindingIds: string[];
@@ -46,6 +52,8 @@ export function PdfViewer({
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
 	const [zoom, setZoom] = useState(1);
 	const [zoomTarget, setZoomTarget] = useState(1);
+	const lenisRef = useRef<LenisRef>(null);
+	const scrollAnchorRef = useRef<number | null>(null);
 	const zoomRef = useRef(1);
 	const zoomIn = useCallback(() => {
 		setZoomTarget((current) => Math.min(2.5, current + 0.1));
@@ -53,9 +61,37 @@ export function PdfViewer({
 	const zoomOut = useCallback(() => {
 		setZoomTarget((current) => Math.max(0.6, current - 0.1));
 	}, []);
+	const rememberScrollAnchor = useCallback(() => {
+		const wrapper = lenisRef.current?.wrapper;
+		if (wrapper?.scrollHeight) {
+			scrollAnchorRef.current =
+				(wrapper.scrollTop + wrapper.clientHeight / 2) / wrapper.scrollHeight;
+		}
+	}, []);
+
+	useLayoutEffect(() => {
+		const wrapper = lenisRef.current?.wrapper;
+		const anchor = scrollAnchorRef.current;
+		if (!(wrapper && anchor !== null)) {
+			return;
+		}
+
+		const scrollTop = getAnchoredScroll(
+			anchor,
+			wrapper.scrollHeight,
+			wrapper.clientHeight / 2
+		);
+		if (lenisRef.current?.lenis) {
+			lenisRef.current.lenis.scrollTo(scrollTop, { immediate: true });
+		} else {
+			wrapper.scrollTop = scrollTop;
+		}
+		scrollAnchorRef.current = null;
+	});
 
 	useEffect(() => {
 		if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+			rememberScrollAnchor();
 			zoomRef.current = zoomTarget;
 			setZoom(zoomTarget);
 			return;
@@ -64,6 +100,7 @@ export function PdfViewer({
 		let frame: number;
 		const animate = () => {
 			const next = getSmoothedZoom(zoomRef.current, zoomTarget);
+			rememberScrollAnchor();
 			zoomRef.current = next;
 			setZoom(next);
 			if (next !== zoomTarget) {
@@ -72,7 +109,7 @@ export function PdfViewer({
 		};
 		frame = requestAnimationFrame(animate);
 		return () => cancelAnimationFrame(frame);
-	}, [zoomTarget]);
+	}, [rememberScrollAnchor, zoomTarget]);
 
 	useEffect(() => {
 		if (!viewer) {
@@ -208,6 +245,7 @@ export function PdfViewer({
 			<ReactLenis
 				className="h-full overflow-auto bg-surface-primary px-6 py-8"
 				options={smoothScrollOptions}
+				ref={lenisRef}
 			>
 				{document ? (
 					<div className="flex w-full flex-col items-center gap-6">

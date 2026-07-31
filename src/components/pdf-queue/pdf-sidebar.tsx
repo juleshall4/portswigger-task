@@ -14,7 +14,7 @@ export function PdfSidebar({ queue }: PdfSidebarProps) {
 	}, []);
 	const groups = [
 		{
-			label: "Active",
+			label: "In Progress",
 			pdfs: queue.pdfs.filter((pdf) => pdf.status === "active"),
 			status: "active",
 		},

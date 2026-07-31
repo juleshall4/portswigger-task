@@ -39,9 +39,15 @@ body {
 	pointer-events: none;
 	transform: translateX(-50%) translateY(-0.125rem);
 	transition: opacity 120ms ease, transform 120ms ease;
+	transition-delay: 0ms;
 }
 
-.icon-tooltip:hover::after,
+.icon-tooltip:hover::after {
+	opacity: 1;
+	transform: translateX(-50%) translateY(0);
+	transition-delay: 1.6s;
+}
+
 .icon-tooltip:focus-visible::after {
 	opacity: 1;
 	transform: translateX(-50%) translateY(0);
