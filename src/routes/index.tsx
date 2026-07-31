@@ -17,7 +17,7 @@ function Home() {
 				</p>
 			</header>
 
-			<div className="grid min-h-0 flex-1 grid-cols-[minmax(14rem,1fr)_minmax(0,45rem)_minmax(20rem,1fr)]">
+			<div className="grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,45rem)_minmax(20rem,1fr)] xl:grid-cols-[16rem_minmax(0,45rem)_minmax(22rem,1fr)]">
 				<PdfSidebar queue={queue} />
 				<PdfViewer pdf={queue.selectedPdf} />
 				<ReviewPanel pdf={queue.selectedPdf} />
