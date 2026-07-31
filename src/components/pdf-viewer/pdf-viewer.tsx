@@ -185,6 +185,7 @@ export function PdfViewer({
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
 	const [zoom, setZoom] = useState(1);
 	const [cardAtTop, setCardAtTop] = useState(false);
+	const [ignoreHighlightsHidden, setIgnoreHighlightsHidden] = useState(false);
 	const pdfUrl = pdf?.url;
 	const lenisRef = useRef<LenisRef>(null);
 	const scrollAnchorRef = useRef<number | null>(null);
@@ -218,6 +219,9 @@ export function PdfViewer({
 		},
 		[fitFinding]
 	);
+	const onIgnoreHoverChange = useCallback((hidden: boolean) => {
+		setIgnoreHighlightsHidden(hidden);
+	}, []);
 	const skimNextFinding = useCallback(() => {
 		const nextFindingId = getNextFindingId(reviewFindings, activeFindingId);
 		fitFinding();
@@ -240,7 +244,11 @@ export function PdfViewer({
 	useTabNavigation(canNavigateFindings, skimNextFinding);
 	useEffect(() => {
 		if (
-			!(activeFindingId && pages.length && showHighlights) ||
+			!(
+				scrollRequest?.findingId === activeFindingId &&
+				pages.length &&
+				showHighlights
+			) ||
 			Math.abs(zoom - zoomTarget) > 0.001
 		) {
 			return;
@@ -250,6 +258,7 @@ export function PdfViewer({
 				? scrollRequest.target
 				: null;
 		scrollFindingIntoView(activeFindingId, clickedTarget);
+		setScrollRequest(null);
 	}, [
 		activeFindingId,
 		pages.length,
@@ -260,12 +269,66 @@ export function PdfViewer({
 		zoomTarget,
 	]);
 	useEffect(() => {
-		const firstFindingId = reviewFindings[0]?.id ?? null;
-		setActiveFindingId(firstFindingId);
-		if (firstFindingId) {
+		setActiveFindingId(null);
+		if (reviewFindings.length) {
 			fitFinding();
 		}
 	}, [fitFinding, reviewFindings]);
+	useEffect(() => {
+		const wrapper = lenisRef.current?.wrapper;
+		if (
+			!(wrapper && pages.length && showHighlights && reviewFindings.length) ||
+			scrollRequest
+		) {
+			if (!(showHighlights && reviewFindings.length)) {
+				setActiveFindingId(null);
+			}
+			return;
+		}
+
+		const findingIds = new Set(reviewFindings.map((finding) => finding.id));
+		const updateActiveFinding = () => {
+			const wrapperRect = wrapper.getBoundingClientRect();
+			const viewportCenter = wrapperRect.top + wrapperRect.height / 2;
+			const candidates = Array.from(
+				wrapper.querySelectorAll<HTMLButtonElement>("button[data-finding-id]")
+			)
+				.map((target) => {
+					const { findingId } = target.dataset;
+					if (!(findingId && findingIds.has(findingId))) {
+						return null;
+					}
+					const rect = target.getBoundingClientRect();
+					if (
+						rect.bottom <= wrapperRect.top ||
+						rect.top >= wrapperRect.bottom
+					) {
+						return null;
+					}
+					return {
+						distance: Math.abs((rect.top + rect.bottom) / 2 - viewportCenter),
+						findingId,
+					};
+				})
+				.filter(
+					(
+						candidate
+					): candidate is {
+						findingId: string;
+						distance: number;
+					} => Boolean(candidate)
+				)
+				.sort((left, right) => left.distance - right.distance);
+			const nextFindingId = candidates[0]?.findingId ?? null;
+			setActiveFindingId((current) =>
+				current === nextFindingId ? current : nextFindingId
+			);
+		};
+
+		updateActiveFinding();
+		wrapper.addEventListener("scroll", updateActiveFinding, { passive: true });
+		return () => wrapper.removeEventListener("scroll", updateActiveFinding);
+	}, [pages.length, reviewFindings, scrollRequest, showHighlights]);
 	const rememberScrollAnchor = useCallback(() => {
 		const wrapper = lenisRef.current?.wrapper;
 		if (wrapper?.scrollHeight) {
@@ -347,6 +410,7 @@ export function PdfViewer({
 		setPages([]);
 		setCardAtTop(false);
 		setScrollRequest(null);
+		setIgnoreHighlightsHidden(false);
 		setZoom(1);
 		setZoomTarget(1);
 		zoomRef.current = 1;
@@ -464,7 +528,9 @@ export function PdfViewer({
 								activeFindingId={activeFindingId}
 								document={document}
 								findings={findings}
+								ignoreHighlightsHidden={ignoreHighlightsHidden}
 								key={pageNumber}
+								onIgnoreHoverChange={onIgnoreHoverChange}
 								onSelectFinding={selectFinding}
 								pageNumber={pageNumber}
 								reviewedFindingIds={reviewedFindingIds}

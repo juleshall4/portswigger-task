@@ -1,5 +1,7 @@
+import { useHighlight } from "@highlighters/react";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import {
+	type CSSProperties,
 	type MouseEvent,
 	useCallback,
 	useEffect,
@@ -9,10 +11,122 @@ import {
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
 import { FindingNotice } from "./finding-notice";
 
+interface PdfHighlightProps {
+	finding: ContractFinding;
+	host: HTMLElement | null;
+	ignoreHighlightsHidden: boolean;
+	onIgnoreHoverChange: (hidden: boolean) => void;
+	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
+	segment: TextSegment;
+	selected: boolean;
+	style: CSSProperties;
+	textSize: number;
+}
+
+function PdfHighlight({
+	finding,
+	host,
+	ignoreHighlightsHidden,
+	onIgnoreHoverChange,
+	onSelectFinding,
+	segment,
+	selected,
+	style,
+	textSize,
+}: PdfHighlightProps) {
+	let baseOpacity = 0.46;
+	let color = "#f4d878";
+	if (finding.category === "ignore") {
+		baseOpacity = 0.52;
+		color = "#9fa7b1";
+	} else if (selected) {
+		baseOpacity = 0.84;
+		color = "#c4880d";
+	}
+	const targetRef = useRef<HTMLElement>(null);
+	const setTarget = useCallback((element: HTMLElement | null) => {
+		targetRef.current = element;
+	}, []);
+	const markRef = useHighlight(
+		targetRef,
+		{
+			animation: { draw: false },
+			color,
+			opacity: baseOpacity,
+			tip: { type: "fine" },
+		},
+		host
+	);
+	useEffect(() => {
+		if (finding.category === "ignore") {
+			markRef.current?.update({
+				opacity: ignoreHighlightsHidden ? 0 : baseOpacity,
+			});
+		}
+	}, [baseOpacity, finding.category, ignoreHighlightsHidden, markRef]);
+	const enterIgnore = useCallback(
+		() => onIgnoreHoverChange(true),
+		[onIgnoreHoverChange]
+	);
+	const leaveIgnore = useCallback(
+		() => onIgnoreHoverChange(false),
+		[onIgnoreHoverChange]
+	);
+	const select = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) =>
+			onSelectFinding(finding.id, event.currentTarget),
+		[finding.id, onSelectFinding]
+	);
+	const targetStyle = {
+		...style,
+		fontFamily: "Inter, sans-serif",
+		fontSize: `${textSize}px`,
+		lineHeight: `${textSize}px`,
+		transform: "scaleY(0.86)",
+		transformOrigin: "top left",
+	};
+	const targetClassName =
+		"pointer-events-auto absolute overflow-visible whitespace-nowrap border-0 bg-transparent p-0 text-transparent outline-none";
+
+	if (finding.category === "ignore") {
+		return (
+			<span
+				aria-hidden="true"
+				className={targetClassName}
+				data-finding-id={finding.id}
+				data-finding-interaction
+				onMouseEnter={enterIgnore}
+				onMouseLeave={leaveIgnore}
+				ref={setTarget}
+				style={targetStyle}
+			>
+				{segment.text}
+			</span>
+		);
+	}
+
+	return (
+		<button
+			aria-label={`Show details for ${finding.title}`}
+			className={`cursor-pointer ${targetClassName}`}
+			data-finding-id={finding.id}
+			data-finding-interaction
+			onClick={select}
+			ref={setTarget}
+			style={targetStyle}
+			type="button"
+		>
+			{segment.text}
+		</button>
+	);
+}
+
 interface PdfPageProps {
 	activeFindingId: string | null;
 	document: PDFDocumentProxy;
 	findings: ContractFinding[];
+	ignoreHighlightsHidden: boolean;
+	onIgnoreHoverChange: (hidden: boolean) => void;
 	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
 	pageNumber: number;
 	reviewedFindingIds: string[];
@@ -21,16 +135,12 @@ interface PdfPageProps {
 	zoom: number;
 }
 
-const highlightClass = {
-	ignore: "bg-slate-300/70 ring-slate-400/15",
-	look: "bg-amber-200/25 ring-amber-300/30",
-	selectedLook: "bg-amber-400/35 ring-amber-500/50",
-} as const;
-
 export function PdfPage({
 	activeFindingId,
 	document,
 	findings,
+	ignoreHighlightsHidden,
+	onIgnoreHoverChange,
 	onSelectFinding,
 	pageNumber,
 	reviewedFindingIds,
@@ -40,6 +150,10 @@ export function PdfPage({
 }: PdfPageProps) {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 	const [failed, setFailed] = useState(false);
+	const [highlightHost, setHighlightHost] = useState<HTMLDivElement | null>(
+		null
+	);
+	const [pageHeight, setPageHeight] = useState(0);
 	const segmentsById = new Map(
 		segments.map((segment) => [segment.id, segment])
 	);
@@ -51,15 +165,19 @@ export function PdfPage({
 				.filter((segment): segment is TextSegment => Boolean(segment)),
 		}))
 		.filter((highlight) => highlight.segments.length);
-	const showFinding = useCallback(
-		(event: MouseEvent<HTMLButtonElement>) => {
-			const { findingId } = event.currentTarget.dataset;
-			if (findingId) {
-				onSelectFinding(findingId, event.currentTarget);
-			}
-		},
-		[onSelectFinding]
-	);
+	useEffect(() => {
+		const canvas = canvasRef.current;
+		if (!canvas) {
+			return;
+		}
+
+		const updatePageHeight = () =>
+			setPageHeight(canvas.getBoundingClientRect().height);
+		updatePageHeight();
+		const observer = new ResizeObserver(updatePageHeight);
+		observer.observe(canvas);
+		return () => observer.disconnect();
+	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -126,15 +244,14 @@ export function PdfPage({
 				ref={canvasRef}
 				role="img"
 			/>
-			<div className="pointer-events-none absolute inset-0">
+			<div
+				className="pointer-events-none absolute inset-0"
+				ref={setHighlightHost}
+			>
 				{highlights.map(({ finding, segments: findingSegments }) => {
 					const reviewed = reviewedFindingIds.includes(finding.id);
 					const selected = activeFindingId === finding.id;
 					const [firstSegment] = findingSegments;
-					let lookClass: string = highlightClass.look;
-					if (selected) {
-						lookClass = highlightClass.selectedLook;
-					}
 					return (
 						<span className="group/highlight contents" key={finding.id}>
 							{findingSegments.map((segment) => {
@@ -144,26 +261,18 @@ export function PdfPage({
 									top: `${segment.rect.top * 100}%`,
 									width: `${segment.rect.width * 100}%`,
 								};
-								if (finding.category === "ignore") {
-									return showHighlights ? (
-										<span
-											aria-hidden="true"
-											className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass.ignore}`}
-											key={segment.id}
-											style={style}
-										/>
-									) : null;
-								}
 								return showHighlights ? (
-									<button
-										aria-label={`Show details for ${finding.title}`}
-										className={`pointer-events-auto absolute cursor-pointer rounded-sm ring-1 transition-colors ${lookClass}`}
-										data-finding-id={finding.id}
-										data-finding-interaction
+									<PdfHighlight
+										finding={finding}
+										host={highlightHost}
+										ignoreHighlightsHidden={ignoreHighlightsHidden}
 										key={segment.id}
-										onClick={showFinding}
+										onIgnoreHoverChange={onIgnoreHoverChange}
+										onSelectFinding={onSelectFinding}
+										segment={segment}
+										selected={selected}
 										style={style}
-										type="button"
+										textSize={Math.max(1, segment.rect.height * pageHeight)}
 									/>
 								) : null;
 							})}
