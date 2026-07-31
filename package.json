@@ -38,7 +38,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "format": "biome format",
-    "lint": "biome lint",
+    "lint": "biome format --write && biome lint",
     "check": "ultracite check",
     "fix": "ultracite fix"
   },

@@ -2,7 +2,6 @@ import type { LenisOptions } from "lenis";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "lenis/dist/lenis.css";
-import { RiArrowDownLine } from "@remixicon/react";
 import { type LenisRef, ReactLenis } from "lenis/react";
 import {
 	type Dispatch,
@@ -339,8 +338,8 @@ export function PdfViewer({
 	const progress = reviewFindings.length
 		? (completedFindingIds.length / reviewFindings.length) * 100
 		: 0;
-	const progressLabel = `${completedFindingIds.length} of ${reviewFindings.length}`;
-	const findingsLabel = `${reviewFindings.length} ${reviewFindings.length === 1 ? "note" : "notes"} found`;
+	const progressLabel = `${completedFindingIds.length} of ${reviewFindings.length} acknowledged`;
+	const findingsLabel = `${reviewFindings.length} ${reviewFindings.length === 1 ? "point" : "points"} to review`;
 
 	return (
 		<section
@@ -387,21 +386,9 @@ export function PdfViewer({
 					</div>
 				)}
 			</ReactLenis>
-			{canNavigateFindings ? (
-				<button
-					aria-label="Next finding"
-					className="icon-tooltip absolute right-4 bottom-24 z-30 flex size-9 items-center justify-center rounded-full bg-surface-secondary text-white/60 shadow-lg transition hover:bg-surface-tertiary hover:text-white"
-					data-tooltip="Next finding"
-					data-tooltip-side="top"
-					onClick={skimNextFinding}
-					type="button"
-				>
-					<RiArrowDownLine aria-hidden="true" className="size-4" />
-				</button>
-			) : null}
 			{showReviewProgress ? (
-				<div className="absolute top-4 right-4 z-40 w-48 rounded-lg bg-surface-tertiary/95 p-3 shadow-lg backdrop-blur">
-					<p className="font-medium text-white/75 text-xs">{findingsLabel}</p>
+				<div className="absolute top-4 left-[calc(50%+23.125rem)] z-40 w-64 -translate-x-1/2 rounded-lg bg-surface-secondary p-3">
+					<p className="font-regular text-sm text-white/85">{findingsLabel}</p>
 					<div className="mt-2 flex items-center gap-2">
 						<p className="shrink-0 text-[11px] text-white/45">
 							{progressLabel}

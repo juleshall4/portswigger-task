@@ -59,7 +59,7 @@ export function FindingCard({
 					onClick={approve}
 					type="button"
 				>
-					Ok
+					{completed ? "Acknowledged" : "Acknowledge"}
 					<RiCheckboxCircleLine aria-hidden="true" className="size-4" />
 				</button>
 				<button
