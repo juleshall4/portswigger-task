@@ -6,7 +6,11 @@ import {
 	getBubbleFindings,
 	isBubbleAnchor,
 } from "./finding-bubble";
-import { getBubbleAnchorLine, getBubblePanelPlacement } from "./pdf-page";
+import {
+	getBubbleAnchorLine,
+	getBubblePanelPlacement,
+	getHighlightBlocks,
+} from "./pdf-page";
 
 const finding = (
 	id: string,
@@ -108,4 +112,43 @@ assert.equal(line.anchor.rect.width, 0.38);
 assert.deepEqual(
 	line.segments.map(({ id }) => id),
 	["partial-line", "line-start"]
+);
+
+const highlightBlocks = getHighlightBlocks([
+	{
+		...anchorSegment,
+		id: "word-one",
+		rect: { height: 0.02, left: 0.1, top: 0.2, width: 0.1 },
+	},
+	{
+		...anchorSegment,
+		id: "word-two",
+		rect: { height: 0.02, left: 0.24, top: 0.2, width: 0.1 },
+	},
+	{
+		...anchorSegment,
+		id: "next-line",
+		rect: { height: 0.02, left: 0.1, top: 0.23, width: 0.2 },
+	},
+]);
+assert.deepEqual(
+	highlightBlocks.map(({ id, rect }) => ({
+		id,
+		rect: {
+			height: Number(rect.height.toFixed(2)),
+			left: Number(rect.left.toFixed(2)),
+			top: Number(rect.top.toFixed(2)),
+			width: Number(rect.width.toFixed(2)),
+		},
+	})),
+	[
+		{
+			id: "word-one",
+			rect: { height: 0.02, left: 0.1, top: 0.2, width: 0.24 },
+		},
+		{
+			id: "next-line",
+			rect: { height: 0.02, left: 0.1, top: 0.23, width: 0.2 },
+		},
+	]
 );

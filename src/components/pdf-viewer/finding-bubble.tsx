@@ -194,7 +194,7 @@ export function FindingBubble({
 					>
 						{open ? (
 							<>
-								<p className="line-clamp-3 break-words text-white/80 text-xs leading-4">
+								<p className="break-words text-white/80 text-xs leading-4">
 									{finding.summary}
 								</p>
 								<div className="mt-2 flex items-center justify-between gap-2">
