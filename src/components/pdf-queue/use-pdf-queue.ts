@@ -18,6 +18,12 @@ import {
 	renamePdf as renamePdfInQueue,
 } from "./types";
 
+const pdfExtensionPattern = /\.pdf$/i;
+
+function getDisplayName(fileName: string) {
+	return fileName.replace(pdfExtensionPattern, "");
+}
+
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
 	const storageWrites = useRef(Promise.resolve());
@@ -40,7 +46,7 @@ export function usePdfQueue() {
 					const url = URL.createObjectURL(pdf.file);
 					pdfUrls.current.add(url);
 
-					return { ...pdf, url };
+					return { ...pdf, name: getDisplayName(pdf.name), url };
 				});
 
 				setPdfs((current) => {
@@ -115,7 +121,7 @@ export function usePdfQueue() {
 					contentHash,
 					file,
 					id: crypto.randomUUID(),
-					name: file.name,
+					name: getDisplayName(file.name),
 					status: "active" as const,
 					unread: true,
 					url,
