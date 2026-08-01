@@ -10,6 +10,7 @@ import {
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
 import {
 	FindingBubble,
+	type FindingBubblePlacement,
 	type FindingHighlight,
 	getBubbleAnchor,
 	getBubbleFindings,
@@ -46,27 +47,14 @@ export function getBubblePanelPlacement(
 	const panelHeight = (bubbleHeightRem * bubbleScale) / (pageHeightRem * zoom);
 	const indicatorWidth =
 		(bubbleIndicatorRem * bubbleScale) / (pageWidthRem * zoom);
+	const indicatorHeight =
+		(bubbleIndicatorRem * bubbleScale) / (pageHeightRem * zoom);
 	const gapX = bubbleGapRem / (pageWidthRem * zoom);
 	const gapY = bubbleGapRem / (pageHeightRem * zoom);
 	const textClearanceX = bubbleTextClearanceRem / (pageWidthRem * zoom);
 	const textClearanceY = bubbleTextClearanceRem / (pageHeightRem * zoom);
-	const stackOffset =
-		(stackIndex * bubbleStackOffsetRem) / (pageHeightRem * zoom);
-	const clampTop = (top: number) => Math.min(1 - panelHeight, Math.max(0, top));
-	const topCandidates = [
-		{
-			top: clampTop(anchor.rect.top + stackOffset),
-			vertical: "top" as const,
-		},
-		{
-			top: clampTop(anchor.rect.top - panelHeight - gapY),
-			vertical: "above" as const,
-		},
-		{
-			top: clampTop(anchor.rect.top + anchor.rect.height + gapY),
-			vertical: "top" as const,
-		},
-	];
+	const stackOffset = (stackIndex * bubbleStackOffsetRem) / pageHeightRem;
+	const rootTop = anchor.rect.top + stackOffset;
 	const overlapsText = (panelLeft: number, panelTop: number) =>
 		findingSegments.some(({ rect }) => {
 			const textLeft = rect.left - textClearanceX;
@@ -86,53 +74,57 @@ export function getBubblePanelPlacement(
 		preferredSide,
 		preferredSide === "right" ? "left" : "right",
 	] as const;
-	const getLeft = (candidateSide: (typeof sides)[number]) =>
-		candidateSide === "right"
-			? anchor.rect.left + anchor.rect.width + indicatorWidth + gapX
-			: anchor.rect.left - gapX - panelWidth;
-	const isInsidePage = (panelLeft: number) =>
-		panelLeft >= 0 && panelLeft + panelWidth <= 1;
-	const getPanelStyle = (
-		side: (typeof sides)[number],
-		candidate: (typeof topCandidates)[number]
-	) => ({
-		...(side === "right"
-			? {
-					left: `${(anchor.rect.left + anchor.rect.width + indicatorWidth + gapX) * 100}%`,
-				}
-			: { right: `${(1 - anchor.rect.left + gapX) * 100}%` }),
-		...(candidate.vertical === "above" &&
-		anchor.rect.top - panelHeight - gapY >= 0
-			? { bottom: `${(1 - anchor.rect.top + gapY) * 100}%` }
-			: { top: `${candidate.top * 100}%` }),
-	});
-
+	const rootCenter =
+		preferredSide === "right"
+			? anchor.rect.left + anchor.rect.width + indicatorWidth / 2
+			: anchor.rect.left - indicatorWidth / 2;
+	const candidates: Array<{
+		left: number;
+		placement: FindingBubblePlacement;
+		side: (typeof sides)[number];
+		top: number;
+	}> = sides.map((side) => ({
+		left:
+			side === "right"
+				? anchor.rect.left + anchor.rect.width + indicatorWidth + gapX
+				: anchor.rect.left - gapX - panelWidth,
+		placement: side,
+		side,
+		top: rootTop + indicatorHeight / 2 - panelHeight / 2,
+	}));
+	candidates.push(
+		{
+			left: rootCenter - panelWidth / 2,
+			placement: "above",
+			side: preferredSide,
+			top: rootTop - gapY - panelHeight,
+		},
+		{
+			left: rootCenter - panelWidth / 2,
+			placement: "below",
+			side: preferredSide,
+			top: rootTop + indicatorHeight + gapY,
+		}
+	);
+	const isInsidePage = ({ left, top }: (typeof candidates)[number]) =>
+		left >= 0 && top >= 0 && left + panelWidth <= 1 && top + panelHeight <= 1;
 	for (const insidePage of [true, false]) {
-		for (const side of sides) {
-			const panelLeft = getLeft(side);
-			if (insidePage !== isInsidePage(panelLeft)) {
-				continue;
-			}
-			for (const candidate of topCandidates) {
-				if (!overlapsText(panelLeft, candidate.top)) {
-					return {
-						panelStyle: getPanelStyle(side, candidate),
-						side,
-					};
-				}
+		for (const candidate of candidates) {
+			if (
+				insidePage === isInsidePage(candidate) &&
+				!overlapsText(candidate.left, candidate.top)
+			) {
+				return {
+					placement: candidate.placement,
+					side: candidate.side,
+				};
 			}
 		}
 	}
 
-	const fallbackSide = preferredSide;
 	return {
-		panelStyle: {
-			...(fallbackSide === "right"
-				? { left: `${(1 + gapX) * 100}%` }
-				: { right: `${(1 + gapX) * 100}%` }),
-			top: `${clampTop(anchor.rect.top) * 100}%`,
-		},
-		side: fallbackSide,
+		placement: preferredSide,
+		side: preferredSide,
 	};
 }
 
@@ -365,13 +357,15 @@ export function PdfPage({
 									const topKey = Math.round(firstSegment.rect.top * 32);
 									const stackIndex = bubbleOffsets.get(topKey) ?? 0;
 									bubbleOffsets.set(topKey, stackIndex + 1);
-									const { panelStyle, side } = getBubblePanelPlacement(
+									const { placement, side } = getBubblePanelPlacement(
 										firstSegment,
 										findingSegments,
 										pageAspectRatio,
 										stackIndex
 									);
-									const top = `${firstSegment.rect.top * 100}%`;
+									const top = stackIndex
+										? `calc(${firstSegment.rect.top * 100}% + ${stackIndex * 28}px)`
+										: `${firstSegment.rect.top * 100}%`;
 									const style =
 										side === "right"
 											? {
@@ -394,8 +388,7 @@ export function PdfPage({
 											onOpen={onExpandFinding}
 											onSelect={onSelectFinding}
 											open={expandedFindingId === finding.id}
-											panelStyle={panelStyle}
-											side={side}
+											placement={placement}
 											style={style}
 										/>
 									);

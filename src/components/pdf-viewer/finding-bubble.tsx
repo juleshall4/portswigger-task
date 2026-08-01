@@ -15,6 +15,8 @@ export interface FindingHighlight {
 	segments: TextSegment[];
 }
 
+export type FindingBubblePlacement = "above" | "below" | "left" | "right";
+
 export function getBubbleFindings(
 	highlights: FindingHighlight[],
 	findingNumbers: ReadonlyMap<string, number>
@@ -51,8 +53,7 @@ interface FindingBubbleProps {
 	onOpen: (findingId: string) => void;
 	onSelect: (findingId: string, target?: HTMLElement) => void;
 	open: boolean;
-	panelStyle: CSSProperties;
-	side: "left" | "right";
+	placement: FindingBubblePlacement;
 	style: CSSProperties;
 }
 
@@ -65,12 +66,10 @@ export function FindingBubble({
 	onOpen,
 	onSelect,
 	open,
-	panelStyle,
-	side,
+	placement,
 	style,
 }: FindingBubbleProps) {
 	const bubbleRef = useRef<HTMLFieldSetElement>(null);
-	const panelRef = useRef<HTMLFieldSetElement>(null);
 	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const selectFinding = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
@@ -85,10 +84,7 @@ export function FindingBubble({
 		}
 	}, []);
 	const scheduleCollapse = useCallback(() => {
-		if (
-			bubbleRef.current?.contains(globalThis.document.activeElement) ||
-			panelRef.current?.contains(globalThis.document.activeElement)
-		) {
+		if (bubbleRef.current?.contains(globalThis.document.activeElement)) {
 			return;
 		}
 		cancelCollapse();
@@ -123,6 +119,18 @@ export function FindingBubble({
 	const nextFinding = useCallback(() => {
 		onNext(finding.id);
 	}, [finding.id, onNext]);
+	let panelPosition = "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
+	let panelOrigin = "origin-top";
+	if (placement === "right") {
+		panelPosition = "left-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
+		panelOrigin = "origin-left";
+	} else if (placement === "left") {
+		panelPosition = "right-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
+		panelOrigin = "origin-right";
+	} else if (placement === "above") {
+		panelPosition = "bottom-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
+		panelOrigin = "origin-bottom";
+	}
 
 	return (
 		<>
@@ -153,42 +161,39 @@ export function FindingBubble({
 				>
 					{findingIndex}
 				</button>
-			</fieldset>
-			<fieldset
-				aria-hidden={!open}
-				className={`pointer-events-auto absolute z-30 w-52 min-w-0 rounded-md border border-white/10 bg-surface-secondary p-2.5 text-white shadow-xl transition-transform duration-200 ease-in-out ${side === "right" ? "origin-top-left" : "origin-top-right"} ${open ? "scale-100" : "pointer-events-none scale-0"}`}
-				id={`finding-bubble-content-${finding.id}`}
-				onBlur={handleBlur}
-				onFocus={openFinding}
-				onKeyDown={handleKeyDown}
-				onPointerEnter={openFinding}
-				onPointerLeave={scheduleCollapse}
-				ref={panelRef}
-				style={{
-					...panelStyle,
-					zoom: "calc(var(--pdf-ui-scale, 1) * var(--pdf-bubble-scale, 1))",
-				}}
-			>
-				{open ? (
-					<>
-						<p className="line-clamp-3 break-words text-white/80 text-xs leading-4">
-							{finding.summary}
-						</p>
-						<div className="mt-2 flex items-center justify-between gap-2">
-							<span className="text-[11px] text-white/45 tabular-nums">
-								{findingIndex} of {findingCount}
-							</span>
-							<button
-								aria-label="Next finding"
-								className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
-								onClick={nextFinding}
-								type="button"
-							>
-								<RiArrowRightLine aria-hidden="true" className="size-3.5" />
-							</button>
-						</div>
-					</>
-				) : null}
+				<div
+					aria-hidden={!open}
+					className={`pointer-events-none absolute z-30 ${panelPosition} ${open ? "pointer-events-auto" : ""}`}
+				>
+					<div
+						className={`w-52 min-w-0 rounded-md border border-white/10 bg-surface-secondary p-2.5 text-white shadow-xl transition-transform duration-200 ease-in-out ${panelOrigin} ${open ? "scale-100" : "scale-0"}`}
+						id={`finding-bubble-content-${finding.id}`}
+						style={{
+							zoom: "calc(var(--pdf-ui-scale, 1) * var(--pdf-bubble-scale, 1))",
+						}}
+					>
+						{open ? (
+							<>
+								<p className="line-clamp-3 break-words text-white/80 text-xs leading-4">
+									{finding.summary}
+								</p>
+								<div className="mt-2 flex items-center justify-between gap-2">
+									<span className="text-[11px] text-white/45 tabular-nums">
+										{findingIndex} of {findingCount}
+									</span>
+									<button
+										aria-label="Next finding"
+										className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										onClick={nextFinding}
+										type="button"
+									>
+										<RiArrowRightLine aria-hidden="true" className="size-3.5" />
+									</button>
+								</div>
+							</>
+						) : null}
+					</div>
+				</div>
 			</fieldset>
 		</>
 	);
