@@ -54,32 +54,27 @@ assert.equal(getBubbleAnchor(bubbles[0]?.segments)?.id, "p1-s2");
 assert.equal(isBubbleAnchor(multi, [segment("p1-s2", 0.1)]), true);
 assert.equal(isBubbleAnchor(multi, [segment("p1-s3", 0.12)]), false);
 
-const occupiedPage: TextSegment = {
-	id: "occupied-page",
-	page: 1,
-	rect: { height: 1, left: 0, top: 0, width: 1 },
-	text: "occupied",
-};
 const anchorSegment = segment("anchor", 0.4);
-const placementLeft = (
-	placement: ReturnType<typeof getBubblePanelPlacement>
-) =>
-	"left" in placement.panelStyle
-		? Number.parseFloat(placement.panelStyle.left)
-		: 100 - Number.parseFloat(placement.panelStyle.right);
 const nearbyPlacement = getBubblePanelPlacement(
 	anchorSegment,
 	[anchorSegment],
 	"3 / 4",
 	0
 );
-const nearbyLeft = placementLeft(nearbyPlacement);
-assert.ok(nearbyLeft >= 0 && nearbyLeft <= 100);
+assert.equal(nearbyPlacement.placement, "right");
+assert.equal(nearbyPlacement.side, "right");
 const blockedPlacement = getBubblePanelPlacement(
 	anchorSegment,
-	[occupiedPage],
+	[
+		anchorSegment,
+		{
+			id: "later-anchor",
+			page: 1,
+			rect: { height: 0.12, left: 0.31, top: 0.39, width: 0.5 },
+			text: "later",
+		},
+	],
 	"3 / 4",
 	0
 );
-const blockedLeft = placementLeft(blockedPlacement);
-assert.ok(blockedLeft < 0 || blockedLeft > 100);
+assert.equal(blockedPlacement.placement, "left");
