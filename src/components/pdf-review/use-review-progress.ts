@@ -148,7 +148,6 @@ export function useReviewProgress(
 				: [...current, findingId]
 		);
 	}, []);
-	const clearReviewed = useCallback(() => setReviewedIds([]), []);
 	const saveNote = useCallback((findingId: string, note: string) => {
 		setNotes((current) => {
 			if (!note) {
@@ -165,7 +164,6 @@ export function useReviewProgress(
 
 	return {
 		allFindings: analysis?.findings ?? [],
-		clearReviewed,
 		findings,
 		notes,
 		reviewedIds,

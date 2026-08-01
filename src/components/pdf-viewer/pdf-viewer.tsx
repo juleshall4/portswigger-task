@@ -13,11 +13,7 @@ import {
 } from "react";
 import type { QueuedPdf } from "../pdf-queue/types";
 import type { ContractFinding, ContractPage } from "../pdf-review/types";
-import {
-	getNextFindingId,
-	getPreviousFindingId,
-} from "../pdf-review/use-review-progress";
-import { FindingCard } from "./finding-card";
+import { getNextFindingId } from "../pdf-review/use-review-progress";
 import { getCachedPdf, loadCachedPdf } from "./pdf-document-cache";
 import { PdfPage } from "./pdf-page";
 import {
@@ -29,31 +25,15 @@ import {
 } from "./zoom";
 
 interface PdfViewerProps {
-	findingNotes: Record<string, string>;
 	findings: ContractFinding[];
-	onSaveFindingNote: (findingId: string, note: string) => void;
 	onTextError: (message: string) => void;
 	onTextReady: (pages: ContractPage[]) => void;
 	pdf: QueuedPdf | null;
 	progressError: string | null;
-	reviewedFindingIds: string[];
 	reviewFindings: ContractFinding[];
 	setZoomTarget: Dispatch<SetStateAction<number>>;
 	showHighlights: boolean;
 	zoomTarget: number;
-}
-
-interface FindingCardOverlayProps {
-	activeFinding: ContractFinding | null;
-	cardAtTop: boolean;
-	findingCount: number;
-	findingIndex: number;
-	findingNotes: Record<string, string>;
-	onNext: () => void;
-	onPrevious: () => void;
-	onSaveNote: (findingId: string, note: string) => void;
-	visible: boolean;
-	zoom: number;
 }
 
 const smoothScrollOptions = {
@@ -79,7 +59,7 @@ function centerFinding(
 		anchor = clickedTarget;
 	}
 	if (!(wrapper && anchor)) {
-		return false;
+		return;
 	}
 
 	const wrapperRect = wrapper.getBoundingClientRect();
@@ -99,7 +79,6 @@ function centerFinding(
 	} else {
 		wrapper.scrollTo({ behavior: "smooth", top: nextScrollTop });
 	}
-	return scrollTarget < 0;
 }
 
 function useTabNavigation(enabled: boolean, onNext: () => void) {
@@ -125,54 +104,13 @@ function useTabNavigation(enabled: boolean, onNext: () => void) {
 	}, [enabled, onNext]);
 }
 
-function FindingCardOverlay({
-	activeFinding,
-	cardAtTop,
-	findingNotes,
-	findingCount,
-	findingIndex,
-	onNext,
-	onPrevious,
-	onSaveNote,
-	visible,
-	zoom,
-}: FindingCardOverlayProps) {
-	if (!(visible && activeFinding)) {
-		return null;
-	}
-
-	return (
-		<div
-			className={`absolute z-30 ${cardAtTop ? "translate-y-0" : "-translate-y-1/2"} transition-[top,transform,opacity] duration-[350ms] ease-in-out`}
-			style={{
-				left: `calc(50% + ${21 * zoom - 5.875}rem)`,
-				top: cardAtTop ? "2rem" : "50%",
-			}}
-		>
-			<FindingCard
-				className="relative z-30"
-				finding={activeFinding}
-				findingCount={findingCount}
-				findingIndex={findingIndex}
-				note={findingNotes[activeFinding.id] ?? ""}
-				onNext={onNext}
-				onPrevious={onPrevious}
-				onSaveNote={onSaveNote}
-			/>
-		</div>
-	);
-}
-
 export function PdfViewer({
 	findings,
-	findingNotes,
-	onSaveFindingNote,
 	onTextError,
 	onTextReady,
 	pdf,
 	progressError,
 	reviewFindings,
-	reviewedFindingIds,
 	setZoomTarget,
 	showHighlights,
 	zoomTarget,
@@ -182,8 +120,6 @@ export function PdfViewer({
 	const [error, setError] = useState<string | null>(null);
 	const [pages, setPages] = useState<ContractPage[]>([]);
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
-	const [zoom, setZoom] = useState(1);
-	const [cardAtTop, setCardAtTop] = useState(false);
 	const [ignoreHighlightsHidden, setIgnoreHighlightsHidden] = useState(false);
 	const [pdfTransitionReady, setPdfTransitionReady] = useState(true);
 	const ignoreHoverReleaseRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -194,6 +130,7 @@ export function PdfViewer({
 	const pdfUrl = pdf?.url;
 	const previousPdfUrlRef = useRef(pdfUrl);
 	const pdfChanged = previousPdfUrlRef.current !== pdfUrl;
+	const documentRef = useRef<HTMLDivElement>(null);
 	const lenisRef = useRef<LenisRef>(null);
 	const scrollAnchorRef = useRef<number | null>(null);
 	const [scrollRequest, setScrollRequest] = useState<{
@@ -234,10 +171,29 @@ export function PdfViewer({
 	}, [setZoomTarget, viewer]);
 	const scrollFindingIntoView = useCallback(
 		(findingId: string, clickedTarget: HTMLElement | null) => {
-			setCardAtTop(centerFinding(lenisRef.current, findingId, clickedTarget));
+			centerFinding(lenisRef.current, findingId, clickedTarget);
 		},
 		[]
 	);
+	const scrollWhenZoomSettled = useCallback(() => {
+		if (
+			!(
+				scrollRequest?.findingId === activeFindingId &&
+				pages.length &&
+				showHighlights
+			)
+		) {
+			return;
+		}
+		scrollFindingIntoView(activeFindingId, scrollRequest.target);
+		setScrollRequest(null);
+	}, [
+		activeFindingId,
+		pages.length,
+		scrollFindingIntoView,
+		scrollRequest,
+		showHighlights,
+	]);
 	const selectFinding = useCallback(
 		(findingId: string, target?: HTMLElement) => {
 			fitFinding();
@@ -276,17 +232,6 @@ export function PdfViewer({
 			setScrollRequest({ findingId: nextFindingId, target: null });
 		}
 	}, [activeFindingId, fitFinding, reviewFindings]);
-	const skimPreviousFinding = useCallback(() => {
-		const previousFindingId = getPreviousFindingId(
-			reviewFindings,
-			activeFindingId
-		);
-		fitFinding();
-		setActiveFindingId(previousFindingId);
-		if (previousFindingId) {
-			setScrollRequest({ findingId: previousFindingId, target: null });
-		}
-	}, [activeFindingId, fitFinding, reviewFindings]);
 	useTabNavigation(canNavigateFindings, skimNextFinding);
 	useEffect(() => {
 		activeFindingRef.current = activeFindingId;
@@ -298,7 +243,7 @@ export function PdfViewer({
 				pages.length &&
 				showHighlights
 			) ||
-			Math.abs(zoom - zoomTarget) > 0.001
+			Math.abs(zoomRef.current - zoomTarget) > 0.001
 		) {
 			return;
 		}
@@ -314,7 +259,6 @@ export function PdfViewer({
 		scrollFindingIntoView,
 		scrollRequest,
 		showHighlights,
-		zoom,
 		zoomTarget,
 	]);
 	useEffect(() => {
@@ -424,8 +368,7 @@ export function PdfViewer({
 				(wrapper.scrollTop + wrapper.clientHeight / 2) / wrapper.scrollHeight;
 		}
 	}, []);
-
-	useLayoutEffect(() => {
+	const restoreScrollAnchor = useCallback(() => {
 		const wrapper = lenisRef.current?.wrapper;
 		const anchor = scrollAnchorRef.current;
 		if (!(wrapper && anchor !== null)) {
@@ -443,13 +386,23 @@ export function PdfViewer({
 			wrapper.scrollTop = scrollTop;
 		}
 		scrollAnchorRef.current = null;
-	});
+	}, []);
+	const setDocumentZoom = useCallback(
+		(value: number) => {
+			zoomRef.current = value;
+			documentRef.current?.style.setProperty("zoom", String(value));
+			restoreScrollAnchor();
+		},
+		[restoreScrollAnchor]
+	);
+
+	useLayoutEffect(restoreScrollAnchor, [restoreScrollAnchor]);
 
 	useEffect(() => {
 		if (globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			rememberScrollAnchor();
-			zoomRef.current = zoomTarget;
-			setZoom(zoomTarget);
+			setDocumentZoom(zoomTarget);
+			scrollWhenZoomSettled();
 			return;
 		}
 
@@ -457,15 +410,21 @@ export function PdfViewer({
 		const animate = () => {
 			const next = getSmoothedZoom(zoomRef.current, zoomTarget);
 			rememberScrollAnchor();
-			zoomRef.current = next;
-			setZoom(next);
-			if (next !== zoomTarget) {
+			setDocumentZoom(next);
+			if (next === zoomTarget) {
+				scrollWhenZoomSettled();
+			} else {
 				frame = requestAnimationFrame(animate);
 			}
 		};
 		frame = requestAnimationFrame(animate);
 		return () => cancelAnimationFrame(frame);
-	}, [rememberScrollAnchor, zoomTarget]);
+	}, [
+		rememberScrollAnchor,
+		scrollWhenZoomSettled,
+		setDocumentZoom,
+		zoomTarget,
+	]);
 
 	useEffect(() => {
 		if (!viewer) {
@@ -495,12 +454,10 @@ export function PdfViewer({
 		setActiveFindingId(null);
 		setError(null);
 		setPages([]);
-		setCardAtTop(false);
 		setScrollRequest(null);
 		setIgnoreHighlightsHidden(false);
-		setZoom(1);
 		setZoomTarget(1);
-		zoomRef.current = 1;
+		setDocumentZoom(1);
 
 		const cached = pdfId ? getCachedPdf(pdfId) : null;
 		if (cached) {
@@ -536,7 +493,7 @@ export function PdfViewer({
 		return () => {
 			cancelled = true;
 		};
-	}, [onTextError, onTextReady, pdfId, pdfUrl, setZoomTarget]);
+	}, [onTextError, onTextReady, pdfId, pdfUrl, setDocumentZoom, setZoomTarget]);
 
 	if (!pdf) {
 		return (
@@ -564,20 +521,6 @@ export function PdfViewer({
 		);
 	}
 
-	const activeFinding =
-		reviewFindings.find((finding) => finding.id === activeFindingId) ??
-		reviewFindings[0] ??
-		null;
-	const activeFindingIndex = activeFinding
-		? reviewFindings.findIndex((finding) => finding.id === activeFinding.id) + 1
-		: 0;
-	const findingNumberById = new Map(
-		reviewFindings.map((finding, index) => [finding.id, index + 1] as const)
-	);
-	const reviewUiVisible =
-		!pdfChanged &&
-		Boolean(document && pages.length && showHighlights && activeFinding);
-
 	return (
 		<section
 			className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
@@ -590,9 +533,9 @@ export function PdfViewer({
 			>
 				{document ? (
 					<div
-						className={`flex w-full flex-col items-center gap-6 [direction:ltr] ${pdfChanged || !pdfTransitionReady ? "" : "transition-transform duration-200"} ${reviewUiVisible ? "-translate-x-[8.375rem]" : ""}`}
+						className={`flex w-full flex-col items-center gap-6 [direction:ltr] ${pdfChanged || !pdfTransitionReady ? "" : "transition-transform duration-200"}`}
+						ref={documentRef}
 					>
-						{/* ponytail: eager rendering suits short contracts; virtualize if large PDFs become common */}
 						{Array.from(
 							{ length: document.numPages },
 							(_, index) => index + 1
@@ -600,20 +543,17 @@ export function PdfViewer({
 							<PdfPage
 								activeFindingId={activeFindingId}
 								document={document}
-								findingNumberById={findingNumberById}
 								findings={findings}
 								ignoreHighlightsHidden={ignoreHighlightsHidden}
 								key={pageNumber}
 								onIgnoreHoverChange={onIgnoreHoverChange}
 								onSelectFinding={selectFinding}
 								pageNumber={pageNumber}
-								reviewedFindingIds={reviewedFindingIds}
 								segments={
 									pages.find((page) => page.pageNumber === pageNumber)
 										?.segments ?? []
 								}
 								showHighlights={showHighlights}
-								zoom={zoom}
 							/>
 						))}
 					</div>
@@ -623,18 +563,6 @@ export function PdfViewer({
 					</div>
 				)}
 			</ReactLenis>
-			<FindingCardOverlay
-				activeFinding={activeFinding}
-				cardAtTop={cardAtTop}
-				findingCount={reviewFindings.length}
-				findingIndex={activeFindingIndex}
-				findingNotes={findingNotes}
-				onNext={skimNextFinding}
-				onPrevious={skimPreviousFinding}
-				onSaveNote={onSaveFindingNote}
-				visible={reviewUiVisible}
-				zoom={zoom}
-			/>
 			{progressError ? (
 				<p className="absolute right-4 bottom-4 rounded-md bg-red-950 px-3 py-2 text-red-200 text-xs shadow-lg">
 					{progressError}
