@@ -49,36 +49,39 @@ const findingScrollEasing = (time: number) =>
 function centerFinding(
 	lenisRef: LenisRef | null,
 	findingId: string,
-	clickedTarget: HTMLElement | null
+	clickedTarget: HTMLElement | null,
+	onComplete?: () => void
 ) {
-	const wrapper = lenisRef?.wrapper;
-	let anchor = globalThis.document.getElementById(
-		`finding-anchor-${findingId}`
-	);
-	if (clickedTarget?.isConnected && wrapper?.contains(clickedTarget)) {
-		anchor = clickedTarget;
-	}
+	const wrapper =
+		lenisRef?.wrapper ?? clickedTarget?.closest<HTMLElement>(".pdf-scrollbar");
+	const clickedAnchor =
+		clickedTarget?.isConnected && wrapper?.contains(clickedTarget)
+			? clickedTarget
+			: null;
+	const anchor =
+		clickedAnchor ??
+		Array.from(
+			wrapper?.querySelectorAll<HTMLElement>("[data-finding-id]") ?? []
+		).find((element) => element.dataset.findingId === findingId) ??
+		globalThis.document.getElementById(`finding-anchor-${findingId}`);
 	if (!(wrapper && anchor)) {
-		return;
+		return false;
 	}
 
-	const wrapperRect = wrapper.getBoundingClientRect();
-	const anchorRect = anchor.getBoundingClientRect();
-	const scrollTarget =
-		wrapper.scrollTop +
-		anchorRect.top -
-		wrapperRect.top -
-		(wrapper.clientHeight - anchorRect.height) / 2;
-	const maxScrollTop = Math.max(0, wrapper.scrollHeight - wrapper.clientHeight);
-	const nextScrollTop = Math.min(maxScrollTop, Math.max(0, scrollTarget));
+	const offset =
+		-(wrapper.clientHeight - anchor.getBoundingClientRect().height) / 2;
 	if (lenisRef?.lenis) {
-		lenisRef.lenis.scrollTo(nextScrollTop, {
+		lenisRef.lenis.scrollTo(anchor, {
 			duration: 0.6,
 			easing: findingScrollEasing,
+			offset,
+			onComplete,
 		});
 	} else {
-		wrapper.scrollTo({ behavior: "smooth", top: nextScrollTop });
+		anchor.scrollIntoView({ behavior: "smooth", block: "center" });
+		globalThis.setTimeout(() => onComplete?.(), 600);
 	}
+	return true;
 }
 
 function useTabNavigation(enabled: boolean, onNext: () => void) {
@@ -170,9 +173,11 @@ export function PdfViewer({
 		}
 	}, [setZoomTarget, viewer]);
 	const scrollFindingIntoView = useCallback(
-		(findingId: string, clickedTarget: HTMLElement | null) => {
-			centerFinding(lenisRef.current, findingId, clickedTarget);
-		},
+		(
+			findingId: string,
+			clickedTarget: HTMLElement | null,
+			onComplete?: () => void
+		) => centerFinding(lenisRef.current, findingId, clickedTarget, onComplete),
 		[]
 	);
 	const scrollWhenZoomSettled = useCallback(() => {
@@ -185,8 +190,11 @@ export function PdfViewer({
 		) {
 			return;
 		}
-		scrollFindingIntoView(activeFindingId, scrollRequest.target);
-		setScrollRequest(null);
+		scrollFindingIntoView(activeFindingId, scrollRequest.target, () => {
+			setScrollRequest((current) =>
+				current?.findingId === activeFindingId ? null : current
+			);
+		});
 	}, [
 		activeFindingId,
 		pages.length,
@@ -251,8 +259,11 @@ export function PdfViewer({
 			scrollRequest?.findingId === activeFindingId
 				? scrollRequest.target
 				: null;
-		scrollFindingIntoView(activeFindingId, clickedTarget);
-		setScrollRequest(null);
+		scrollFindingIntoView(activeFindingId, clickedTarget, () => {
+			setScrollRequest((current) =>
+				current?.findingId === activeFindingId ? null : current
+			);
+		});
 	}, [
 		activeFindingId,
 		pages.length,
@@ -329,6 +340,9 @@ export function PdfViewer({
 						)
 						.sort((left, right) => left.distance - right.distance);
 					const [nearest] = candidates;
+					if (!nearest) {
+						return;
+					}
 					const current = activeFindingRef.current
 						? candidates.find(
 								(candidate) => candidate.findingId === activeFindingRef.current
