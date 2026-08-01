@@ -47,6 +47,41 @@ const smoothScrollOptions = {
 const findingScrollEasing = (time: number) =>
 	time < 0.5 ? 2 * time * time : 1 - (-2 * time + 2) ** 2 / 2;
 
+function isInitialFindingAtTop(
+	scrollTop: number,
+	firstFindingId: string,
+	initialFindingId: string | null
+) {
+	return scrollTop <= 2 && initialFindingId === firstFindingId;
+}
+
+function getFindingToExpand(
+	nearest: { distance: number; findingId: string },
+	viewportHeight: number,
+	scrollTop: number,
+	firstFindingId: string,
+	initialFindingId: string | null
+) {
+	if (isInitialFindingAtTop(scrollTop, firstFindingId, initialFindingId)) {
+		return firstFindingId;
+	}
+	if (nearest.distance <= viewportHeight * 0.2) {
+		return nearest.findingId;
+	}
+	return null;
+}
+
+function getFindingToTrack(
+	nextFindingId: string,
+	scrollTop: number,
+	firstFindingId: string,
+	initialFindingId: string | null
+) {
+	return isInitialFindingAtTop(scrollTop, firstFindingId, initialFindingId)
+		? firstFindingId
+		: nextFindingId;
+}
+
 function centerFinding(
 	lenisRef: LenisRef | null,
 	findingId: string,
@@ -434,6 +469,7 @@ export function PdfViewer({
 		}
 
 		const findingIds = new Set(reviewFindings.map((finding) => finding.id));
+		const firstFindingId = reviewFindings[0]?.id ?? "";
 		let scrollFrame: number | null = null;
 		const updateActiveFinding = () => {
 			if (scrollFrame !== null) {
@@ -489,14 +525,27 @@ export function PdfViewer({
 					nearest.distance + 24 >= current.distance
 						? current.findingId
 						: nearest.findingId;
-				if (nearest.distance <= wrapperRect.height * 0.2) {
+				const findingIdToExpand = getFindingToExpand(
+					nearest,
+					wrapperRect.height,
+					wrapper.scrollTop,
+					firstFindingId,
+					initialFindingRef.current
+				);
+				if (findingIdToExpand) {
 					setExpandedFindingId((expandedId) =>
-						expandedId === nearest.findingId ? expandedId : nearest.findingId
+						expandedId === findingIdToExpand ? expandedId : findingIdToExpand
 					);
 				}
-				activeFindingRef.current = nextFindingId;
+				const findingIdToTrack = getFindingToTrack(
+					nextFindingId,
+					wrapper.scrollTop,
+					firstFindingId,
+					initialFindingRef.current
+				);
+				activeFindingRef.current = findingIdToTrack;
 				setActiveFindingId((activeId) =>
-					activeId === nextFindingId ? activeId : nextFindingId
+					activeId === findingIdToTrack ? activeId : findingIdToTrack
 				);
 			});
 		};
