@@ -149,8 +149,9 @@ export function useReviewProgress(
 		);
 	}, []);
 	const saveNote = useCallback((findingId: string, note: string) => {
+		const normalizedNote = note.trim().slice(0, 500);
 		setNotes((current) => {
-			if (!note) {
+			if (!normalizedNote) {
 				if (!(findingId in current)) {
 					return current;
 				}
@@ -158,7 +159,7 @@ export function useReviewProgress(
 				delete next[findingId];
 				return next;
 			}
-			return { ...current, [findingId]: note };
+			return { ...current, [findingId]: normalizedNote };
 		});
 	}, []);
 

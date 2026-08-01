@@ -228,6 +228,8 @@ export function PdfReviewApp() {
 				</header>
 				<PdfViewer
 					findings={progress.allFindings}
+					notes={progress.notes}
+					onSaveNote={progress.saveNote}
 					onTextError={review.failExtraction}
 					onTextReady={handleTextReady}
 					pdf={selectedPdf ?? null}
