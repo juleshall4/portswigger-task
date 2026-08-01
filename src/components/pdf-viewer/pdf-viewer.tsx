@@ -27,6 +27,8 @@ import {
 
 interface PdfViewerProps {
 	findings: ContractFinding[];
+	notes: Readonly<Record<string, string>>;
+	onSaveNote: (findingId: string, note: string) => void;
 	onTextError: (message: string) => void;
 	onTextReady: (pages: ContractPage[]) => void;
 	pdf: QueuedPdf | null;
@@ -155,8 +157,10 @@ function useTabNavigation(enabled: boolean, onNext: () => void) {
 
 export function PdfViewer({
 	findings,
+	notes,
 	onTextError,
 	onTextReady,
+	onSaveNote,
 	pdf,
 	progressError,
 	reviewFindings,
@@ -707,10 +711,12 @@ export function PdfViewer({
 								findingNumbers={findingNumbers}
 								findings={findings}
 								key={pageNumber}
+								notes={notes}
 								onCollapseFinding={collapseFinding}
 								onExpandFinding={expandFinding}
 								onNextFinding={nextFinding}
 								onPageReady={markPageReady}
+								onSaveNote={onSaveNote}
 								onSelectFinding={selectFinding}
 								pageNumber={pageNumber}
 								segments={

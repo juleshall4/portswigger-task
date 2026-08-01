@@ -208,10 +208,12 @@ interface PdfPageProps {
 	expandedFindingId: string | null;
 	findingNumbers: ReadonlyMap<string, number>;
 	findings: ContractFinding[];
+	notes: Readonly<Record<string, string>>;
 	onCollapseFinding: (findingId: string) => void;
 	onExpandFinding: (findingId: string) => void;
 	onNextFinding: (findingId: string) => void;
 	onPageReady: (pageNumber: number) => void;
+	onSaveNote: (findingId: string, note: string) => void;
 	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
 	pageNumber: number;
 	segments: TextSegment[];
@@ -224,10 +226,12 @@ export function PdfPage({
 	expandedFindingId,
 	findingNumbers,
 	findings,
+	notes,
 	onCollapseFinding,
 	onExpandFinding,
 	onNextFinding,
 	onPageReady,
+	onSaveNote,
 	onSelectFinding,
 	pageNumber,
 	segments,
@@ -454,9 +458,11 @@ export function PdfPage({
 											findingCount={findingNumbers.size}
 											findingIndex={findingIndex}
 											key={finding.id}
+											note={notes[finding.id] ?? ""}
 											onCollapse={onCollapseFinding}
 											onNext={onNextFinding}
 											onOpen={onExpandFinding}
+											onSaveNote={onSaveNote}
 											onSelect={onSelectFinding}
 											open={expandedFindingId === finding.id}
 											placement={placement}

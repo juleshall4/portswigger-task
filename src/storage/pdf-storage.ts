@@ -172,6 +172,30 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 	return { findings: normalized, revision };
 }
 
+function normalizeStoredNotes(value: unknown): Record<string, string> {
+	if (!(value && typeof value === "object")) {
+		return {};
+	}
+
+	return Object.fromEntries(
+		Object.entries(value).flatMap(([id, rawNote]) => {
+			let note: string;
+			if (typeof rawNote === "string") {
+				note = rawNote;
+			} else if (Array.isArray(rawNote)) {
+				note =
+					rawNote.find((entry): entry is string => typeof entry === "string") ??
+					"";
+			} else {
+				note = "";
+			}
+
+			const normalized = note.trim().slice(0, 500);
+			return normalized ? [[id, normalized] as const] : [];
+		})
+	);
+}
+
 export async function loadStoredAnalysis(documentId: string) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readonly");
@@ -216,15 +240,7 @@ export async function loadReviewProgress(documentId: string) {
 	if (!(typeof progress.revision === "string" && Array.isArray(ids))) {
 		return null;
 	}
-	const notes =
-		progress.notes && typeof progress.notes === "object"
-			? Object.fromEntries(
-					Object.entries(progress.notes).filter(
-						(entry): entry is [string, string] =>
-							typeof entry[0] === "string" && typeof entry[1] === "string"
-					)
-				)
-			: {};
+	const notes = normalizeStoredNotes(progress.notes);
 
 	return {
 		notes,

@@ -1,12 +1,14 @@
-import { RiArrowRightLine } from "@remixicon/react";
+import { RiArrowRightLine, RiPencilLine } from "@remixicon/react";
 import {
 	type CSSProperties,
 	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
 	useCallback,
+	useState,
 } from "react";
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import { FindingNoteEditor } from "./finding-note-editor";
 
 export interface FindingHighlight {
 	finding: ContractFinding;
@@ -14,6 +16,28 @@ export interface FindingHighlight {
 }
 
 export type FindingBubblePlacement = "above" | "below" | "left" | "right";
+
+const bubblePanelPositions: Record<
+	FindingBubblePlacement,
+	{ origin: string; position: string }
+> = {
+	above: {
+		origin: "origin-bottom",
+		position: "bottom-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2",
+	},
+	below: {
+		origin: "origin-top",
+		position: "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2",
+	},
+	left: {
+		origin: "origin-right",
+		position: "right-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2",
+	},
+	right: {
+		origin: "origin-left",
+		position: "left-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2",
+	},
+};
 
 const segmentIdPattern = /^p(\d+)-s(\d+)$/;
 
@@ -66,9 +90,11 @@ interface FindingBubbleProps {
 	finding: ContractFinding;
 	findingCount: number;
 	findingIndex: number;
+	note: string;
 	onCollapse: (findingId: string) => void;
 	onNext: (findingId: string) => void;
 	onOpen: (findingId: string) => void;
+	onSaveNote: (findingId: string, note: string) => void;
 	onSelect: (findingId: string, target?: HTMLElement) => void;
 	open: boolean;
 	placement: FindingBubblePlacement;
@@ -79,19 +105,28 @@ export function FindingBubble({
 	finding,
 	findingCount,
 	findingIndex,
+	note,
 	onCollapse,
 	onNext,
 	onOpen,
+	onSaveNote,
 	onSelect,
 	open,
 	placement,
 	style,
 }: FindingBubbleProps) {
+	const [noteEditing, setNoteEditing] = useState(false);
 	const selectFinding = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
 			onSelect(finding.id, event.currentTarget);
 		},
 		[finding.id, onSelect]
+	);
+	const editNote = useCallback(() => setNoteEditing(true), []);
+	const closeNoteEditor = useCallback(() => setNoteEditing(false), []);
+	const saveNote = useCallback(
+		(nextNote: string) => onSaveNote(finding.id, nextNote),
+		[finding.id, onSaveNote]
 	);
 	const handleKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLFieldSetElement>) => {
@@ -124,18 +159,8 @@ export function FindingBubble({
 		},
 		[finding.id, onNext]
 	);
-	let panelPosition = "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
-	let panelOrigin = "origin-top";
-	if (placement === "right") {
-		panelPosition = "left-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
-		panelOrigin = "origin-left";
-	} else if (placement === "left") {
-		panelPosition = "right-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
-		panelOrigin = "origin-right";
-	} else if (placement === "above") {
-		panelPosition = "bottom-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
-		panelOrigin = "origin-bottom";
-	}
+	const { origin: panelOrigin, position: panelPosition } =
+		bubblePanelPositions[placement];
 
 	return (
 		<>
@@ -178,19 +203,46 @@ export function FindingBubble({
 								<p className="break-words font-medium text-[13px] text-white/80 leading-5">
 									{finding.summary}
 								</p>
-								<div className="mt-2 flex items-center justify-between gap-2">
-									<span className="text-[11px] text-white/45 tabular-nums">
+								{note && !noteEditing ? (
+									<div className="mt-2 mb-2">
+										<p className="truncate text-[11px] text-white/55">{note}</p>
+									</div>
+								) : null}
+								<div
+									className={`grid grid-cols-[2rem_1fr_2rem] items-center gap-1.5 ${note && !noteEditing ? "mt-0" : "mt-2"}`}
+								>
+									<button
+										aria-expanded={noteEditing}
+										aria-label={noteEditing ? "Close note editor" : "Add note"}
+										className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										data-tooltip={noteEditing ? "Close" : "Add Note"}
+										data-tooltip-side="top"
+										onClick={noteEditing ? closeNoteEditor : editNote}
+										type="button"
+									>
+										<RiPencilLine aria-hidden="true" className="size-3.5" />
+									</button>
+									<span className="text-center text-[11px] text-white/45 tabular-nums">
 										{findingIndex} of {findingCount}
 									</span>
 									<button
 										aria-label="Next finding"
-										className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										data-tooltip="Next finding"
+										data-tooltip-side="top"
 										onClick={nextFinding}
 										type="button"
 									>
-										<RiArrowRightLine aria-hidden="true" className="size-3.5" />
+										<RiArrowRightLine aria-hidden="true" className="size-4" />
 									</button>
 								</div>
+								{noteEditing ? (
+									<FindingNoteEditor
+										note={note}
+										onClose={closeNoteEditor}
+										onSave={saveNote}
+									/>
+								) : null}
 							</>
 						) : null}
 					</div>

@@ -15,7 +15,7 @@ export function ExportNotesButton({
 		<button
 			aria-busy={loading}
 			aria-label="Export review notes"
-			className={`ml-1 flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs transition ${enabled ? "cursor-pointer bg-white/6 text-white/70 hover:bg-white/12 hover:text-white" : "cursor-not-allowed bg-white/6 text-white/35"}`}
+			className={`ml-1 flex h-8 items-center gap-1.5 rounded-md px-2.5 font-medium text-xs transition ${enabled ? "cursor-pointer bg-white/10 text-white/80 shadow-sm hover:bg-white/15 hover:text-white" : "cursor-not-allowed bg-white/6 text-white/35"}`}
 			disabled={!enabled}
 			onClick={onClick}
 			type="button"
