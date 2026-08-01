@@ -2,15 +2,14 @@ import type { Color, PDFFont, PDFPage } from "pdf-lib";
 import type { ContractFinding, ContractPage } from "./types";
 import { sortFindings } from "./use-review-progress";
 
-const pageWidth = 842;
-const pageHeight = 595;
+const pageWidth = 595;
+const pageHeight = 842;
 const margin = 36;
-const columnGap = 18;
 const headerHeight = 58;
 const footerHeight = 20;
 const bodyTop = pageHeight - margin - headerHeight;
 const bodyBottom = margin + footerHeight;
-const columnWidth = (pageWidth - margin * 2 - columnGap) / 2;
+const columnWidth = pageWidth - margin * 2;
 const fileExtensionPattern = /\.[^.]+$/;
 type PdfRgb = (red: number, green: number, blue: number) => Color;
 
@@ -302,24 +301,17 @@ export async function createReviewNotesPdf({
 	};
 
 	let page = addPage();
-	let column = 0;
 	let cursorY = bodyTop;
 	for (const entry of entries) {
 		const layout = getEntryLayout(entry, regularFont, italicFont);
 		if (cursorY - layout.height < bodyBottom) {
-			if (column === 0) {
-				column = 1;
-				cursorY = bodyTop;
-			} else {
-				page = addPage();
-				column = 0;
-				cursorY = bodyTop;
-			}
+			page = addPage();
+			cursorY = bodyTop;
 		}
 		drawEntry(
 			page,
 			entry,
-			margin + column * (columnWidth + columnGap),
+			margin,
 			cursorY,
 			regularFont,
 			boldFont,

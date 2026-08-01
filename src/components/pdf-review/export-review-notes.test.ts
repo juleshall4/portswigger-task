@@ -66,4 +66,7 @@ const output = await createReviewNotesPdf({
 	pages,
 });
 assert.equal(output.fileName, "sample-contract-ai-review-notes.pdf");
-assert.equal((await PDFDocument.load(output.bytes)).getPageCount(), 1);
+const outputDocument = await PDFDocument.load(output.bytes);
+assert.equal(outputDocument.getPageCount(), 1);
+assert.equal(outputDocument.getPage(0).getWidth(), 595);
+assert.equal(outputDocument.getPage(0).getHeight(), 842);
