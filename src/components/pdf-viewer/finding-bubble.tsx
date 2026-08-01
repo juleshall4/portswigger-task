@@ -17,6 +17,20 @@ export interface FindingHighlight {
 
 export type FindingBubblePlacement = "above" | "below" | "left" | "right";
 
+const segmentIdPattern = /^p(\d+)-s(\d+)$/;
+
+function compareSegmentIds(left: string, right: string) {
+	const leftMatch = segmentIdPattern.exec(left);
+	const rightMatch = segmentIdPattern.exec(right);
+	if (!(leftMatch && rightMatch)) {
+		return 0;
+	}
+	return (
+		Number(leftMatch[1]) - Number(rightMatch[1]) ||
+		Number(leftMatch[2]) - Number(rightMatch[2])
+	);
+}
+
 export function getBubbleFindings(
 	highlights: FindingHighlight[],
 	findingNumbers: ReadonlyMap<string, number>
@@ -34,14 +48,20 @@ export function getBubbleFindings(
 }
 
 export function getBubbleAnchor(segments: TextSegment[]) {
-	return segments[0];
+	return [...segments].sort(
+		(left, right) =>
+			left.page - right.page ||
+			left.rect.top - right.rect.top ||
+			left.rect.left - right.rect.left
+	)[0];
 }
 
 export function isBubbleAnchor(
 	finding: ContractFinding,
 	segments: TextSegment[]
 ) {
-	return getBubbleAnchor(segments)?.id === finding.segmentIds[0];
+	const [firstSegmentId] = [...finding.segmentIds].sort(compareSegmentIds);
+	return getBubbleAnchor(segments)?.id === firstSegmentId;
 }
 
 interface FindingBubbleProps {

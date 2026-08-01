@@ -6,7 +6,7 @@ import {
 	getBubbleFindings,
 	isBubbleAnchor,
 } from "./finding-bubble";
-import { getBubblePanelPlacement } from "./pdf-page";
+import { getBubbleAnchorLine, getBubblePanelPlacement } from "./pdf-page";
 
 const finding = (
 	id: string,
@@ -51,8 +51,18 @@ assert.deepEqual(
 );
 assert.equal(new Set(bubbles.map(({ finding: item }) => item.id)).size, 2);
 assert.equal(getBubbleAnchor(bubbles[0]?.segments)?.id, "p1-s2");
+assert.equal(
+	getBubbleAnchor([segment("p1-s3", 0.12), segment("p1-s2", 0.1)])?.id,
+	"p1-s2"
+);
 assert.equal(isBubbleAnchor(multi, [segment("p1-s2", 0.1)]), true);
 assert.equal(isBubbleAnchor(multi, [segment("p1-s3", 0.12)]), false);
+assert.equal(
+	isBubbleAnchor({ ...multi, segmentIds: ["p1-s3", "p1-s2"] }, [
+		segment("p1-s2", 0.1),
+	]),
+	true
+);
 
 const anchorSegment = segment("anchor", 0.4);
 const nearbyPlacement = getBubblePanelPlacement(
@@ -78,3 +88,24 @@ const blockedPlacement = getBubblePanelPlacement(
 	0
 );
 assert.equal(blockedPlacement.placement, "left");
+
+const partialLineSegment = {
+	...anchorSegment,
+	id: "partial-line",
+	rect: { ...anchorSegment.rect, left: 0.42, width: 0.06 },
+};
+const lineStartSegment = {
+	...anchorSegment,
+	id: "line-start",
+	rect: { ...anchorSegment.rect, left: 0.1, top: 0.401, width: 0.22 },
+};
+const line = getBubbleAnchorLine(partialLineSegment, [
+	partialLineSegment,
+	lineStartSegment,
+]);
+assert.equal(line.anchor.rect.left, 0.1);
+assert.equal(line.anchor.rect.width, 0.38);
+assert.deepEqual(
+	line.segments.map(({ id }) => id),
+	["partial-line", "line-start"]
+);

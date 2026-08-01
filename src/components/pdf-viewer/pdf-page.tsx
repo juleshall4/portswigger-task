@@ -31,6 +31,38 @@ const bubbleGapRem = 0.25;
 const bubbleTextClearanceRem = 0.25;
 const bubbleStackOffsetRem = 1.75;
 
+function isSameTextLine(anchor: TextSegment, segment: TextSegment) {
+	const anchorBottom = anchor.rect.top + anchor.rect.height;
+	const segmentBottom = segment.rect.top + segment.rect.height;
+	const verticalOverlap =
+		Math.min(anchorBottom, segmentBottom) -
+		Math.max(anchor.rect.top, segment.rect.top);
+	const minimumHeight = Math.min(anchor.rect.height, segment.rect.height);
+	return verticalOverlap >= minimumHeight * 0.45;
+}
+
+export function getBubbleAnchorLine(
+	anchor: TextSegment,
+	pageSegments: TextSegment[]
+) {
+	const lineSegments = pageSegments.filter((segment) =>
+		isSameTextLine(anchor, segment)
+	);
+	const segments = lineSegments.length ? lineSegments : [anchor];
+	const left = Math.min(...segments.map((segment) => segment.rect.left));
+	const right = Math.max(
+		...segments.map((segment) => segment.rect.left + segment.rect.width)
+	);
+
+	return {
+		anchor: {
+			...anchor,
+			rect: { ...anchor.rect, left, width: right - left },
+		},
+		segments,
+	};
+}
+
 export function getBubblePanelPlacement(
 	anchor: TextSegment,
 	findingSegments: TextSegment[],
@@ -354,26 +386,36 @@ export function PdfPage({
 									if (!(firstSegment && findingIndex)) {
 										return null;
 									}
-									const topKey = Math.round(firstSegment.rect.top * 32);
+									const { anchor: bubbleAnchor, segments: lineSegments } =
+										getBubbleAnchorLine(firstSegment, segments);
+									const protectedSegments = Array.from(
+										new Map(
+											[...lineSegments, ...findingSegments].map((segment) => [
+												segment.id,
+												segment,
+											])
+										)
+									).map(([, segment]) => segment);
+									const topKey = Math.round(bubbleAnchor.rect.top * 32);
 									const stackIndex = bubbleOffsets.get(topKey) ?? 0;
 									bubbleOffsets.set(topKey, stackIndex + 1);
 									const { placement, side } = getBubblePanelPlacement(
-										firstSegment,
-										findingSegments,
+										bubbleAnchor,
+										protectedSegments,
 										pageAspectRatio,
 										stackIndex
 									);
 									const top = stackIndex
-										? `calc(${firstSegment.rect.top * 100}% + ${stackIndex * 28}px)`
-										: `${firstSegment.rect.top * 100}%`;
+										? `calc(${bubbleAnchor.rect.top * 100}% + ${stackIndex * 28}px)`
+										: `${bubbleAnchor.rect.top * 100}%`;
 									const style =
 										side === "right"
 											? {
-													left: `${(firstSegment.rect.left + firstSegment.rect.width) * 100}%`,
+													left: `${(bubbleAnchor.rect.left + bubbleAnchor.rect.width) * 100}%`,
 													top,
 												}
 											: {
-													right: `${(1 - firstSegment.rect.left) * 100}%`,
+													right: `${(1 - bubbleAnchor.rect.left) * 100}%`,
 													top,
 												};
 
