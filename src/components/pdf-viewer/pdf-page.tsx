@@ -26,7 +26,7 @@ const highlightClass = {
 const pageWidthRem = 42;
 const bubbleIndicatorRem = 1.5;
 const bubbleWidthRem = 13;
-const bubbleHeightRem = 7.5;
+const bubbleHeightRem = 10;
 const bubbleGapRem = 0.25;
 const bubbleTextClearanceRem = 0.25;
 const bubbleStackOffsetRem = 1.75;
@@ -61,6 +61,48 @@ export function getBubbleAnchorLine(
 		},
 		segments,
 	};
+}
+
+export function getHighlightBlocks(segments: TextSegment[]) {
+	const groups: Array<{
+		anchor: TextSegment;
+		bottom: number;
+		left: number;
+		right: number;
+		top: number;
+	}> = [];
+
+	for (const segment of segments) {
+		const group = groups.find(({ anchor }) => isSameTextLine(anchor, segment));
+		const right = segment.rect.left + segment.rect.width;
+		const bottom = segment.rect.top + segment.rect.height;
+		if (group) {
+			group.bottom = Math.max(group.bottom, bottom);
+			group.left = Math.min(group.left, segment.rect.left);
+			group.right = Math.max(group.right, right);
+			group.top = Math.min(group.top, segment.rect.top);
+			continue;
+		}
+		groups.push({
+			anchor: segment,
+			bottom,
+			left: segment.rect.left,
+			right,
+			top: segment.rect.top,
+		});
+	}
+
+	return groups
+		.sort((left, right) => left.top - right.top || left.left - right.left)
+		.map(({ anchor, bottom, left, right, top }) => ({
+			...anchor,
+			rect: {
+				height: bottom - top,
+				left,
+				top,
+				width: right - left,
+			},
+		}));
 }
 
 export function getBubblePanelPlacement(
@@ -339,9 +381,10 @@ export function PdfPage({
 							const lookClass = selected
 								? highlightClass.selectedLook
 								: highlightClass.look;
+							const highlightBlocks = getHighlightBlocks(findingSegments);
 							return (
 								<span className="group/highlight contents" key={finding.id}>
-									{findingSegments.map((segment) => {
+									{highlightBlocks.map((segment) => {
 										const style = {
 											height: `${segment.rect.height * 100}%`,
 											left: `${segment.rect.left * 100}%`,
