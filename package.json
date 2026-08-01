@@ -1,6 +1,5 @@
 {
   "dependencies": {
-    "@highlighters/react": "^1.2.0",
     "@remixicon/react": "^4.9.0",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-devtools": "latest",

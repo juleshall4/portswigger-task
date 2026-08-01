@@ -1,4 +1,3 @@
-import { RiDownloadLine, RiMarkPenFill } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	type KeyboardEvent,
@@ -14,7 +13,6 @@ import {
 } from "../components/pdf-queue/sidebar-width";
 import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
 import { AnalysisOverlay } from "../components/pdf-review/analysis-overlay";
-import { ReviewButton } from "../components/pdf-review/review-panel";
 import { useContractReview } from "../components/pdf-review/use-contract-review";
 import { useReviewProgress } from "../components/pdf-review/use-review-progress";
 import { EditablePdfTitle } from "../components/pdf-viewer/editable-pdf-title";
@@ -25,12 +23,11 @@ export const Route = createFileRoute("/")({ component: Home });
 
 function Home() {
 	const [resizingSidebar, setResizingSidebar] = useState(false);
-	const [highlightsVisible, setHighlightsVisible] = useState(true);
 	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);
 	const [zoomTarget, setZoomTarget] = useState(1);
 	const queue = usePdfQueue();
 	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
-	const review = useContractReview(selectedPdf ?? null, queue.pdfs);
+	const review = useContractReview(selectedPdf ?? null);
 	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
 	const progressError = [
 		progress.storageError,
@@ -45,9 +42,6 @@ function Home() {
 	}, []);
 	const zoomOut = useCallback(() => {
 		setZoomTarget((current) => Math.max(0.6, current - 0.1));
-	}, []);
-	const toggleHighlights = useCallback(() => {
-		setHighlightsVisible((visible) => !visible);
 	}, []);
 	const startSidebarResize = useCallback(
 		(event: PointerEvent<HTMLButtonElement>) => {
@@ -135,58 +129,20 @@ function Home() {
 					) : (
 						<p className="font-regular text-sm">Document preview</p>
 					)}
-					<div className="absolute right-3 flex items-center">
-						{review.status === "complete" ? (
-							<>
-								<button
-									aria-label={
-										highlightsVisible ? "Hide highlights" : "Show highlights"
-									}
-									aria-pressed={highlightsVisible}
-									className={`icon-tooltip relative flex size-8 cursor-pointer items-center justify-center rounded-md transition hover:bg-white/15 ${highlightsVisible ? "text-amber-300" : "text-white/35"}`}
-									data-tooltip={
-										highlightsVisible ? "Hide highlights" : "Show highlights"
-									}
-									onClick={toggleHighlights}
-									type="button"
-								>
-									<RiMarkPenFill aria-hidden="true" className="size-4" />
-								</button>
-								<ReviewButton
-									disabled={progress.reviewedIds.length === 0}
-									onReset={progress.clearReviewed}
-								/>
-							</>
-						) : null}
-						{selectedPdf ? (
-							<button
-								aria-label="Export review"
-								className="ml-1 flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md bg-white/6 px-2.5 text-white/45 text-xs"
-								disabled
-								type="button"
-							>
-								Export
-								<RiDownloadLine aria-hidden="true" className="size-3.5" />
-							</button>
-						) : null}
-					</div>
 					<div
 						aria-hidden="true"
 						className="absolute right-4 bottom-0 left-4 h-px bg-white/8"
 					/>
 				</header>
 				<PdfViewer
-					findingNotes={progress.notes}
 					findings={progress.allFindings}
-					onSaveFindingNote={progress.saveNote}
 					onTextError={review.failExtraction}
 					onTextReady={review.prepare}
 					pdf={selectedPdf ?? null}
 					progressError={progressError ?? null}
-					reviewedFindingIds={progress.reviewedIds}
 					reviewFindings={progress.findings}
 					setZoomTarget={setZoomTarget}
-					showHighlights={highlightsVisible}
+					showHighlights
 					zoomTarget={zoomTarget}
 				/>
 				{processingSelectedPdf ? <AnalysisOverlay /> : null}
