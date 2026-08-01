@@ -150,6 +150,7 @@ export function PdfViewer({
 		null
 	);
 	const activeFindingRef = useRef<string | null>(null);
+	const initialFindingRef = useRef<string | null>(null);
 	const pdfId = pdf?.id;
 	const pdfUrl = pdf?.url;
 	const previousPdfUrlRef = useRef(pdfUrl);
@@ -403,6 +404,24 @@ export function PdfViewer({
 		}
 	}, [fitFinding, reviewFindings]);
 	useEffect(() => {
+		const firstFindingId = reviewFindings[0]?.id;
+		if (
+			!(
+				document &&
+				pages.length &&
+				showHighlights &&
+				firstFindingId &&
+				initialFindingRef.current !== firstFindingId
+			)
+		) {
+			return;
+		}
+
+		initialFindingRef.current = firstFindingId;
+		setExpandedFindingId(firstFindingId);
+		selectFinding(firstFindingId);
+	}, [document, pages.length, reviewFindings, selectFinding, showHighlights]);
+	useEffect(() => {
 		const wrapper = lenisRef.current?.wrapper;
 		if (
 			!(wrapper && pages.length && showHighlights && reviewFindings.length) ||
@@ -594,6 +613,7 @@ export function PdfViewer({
 		setScrollRequest(null);
 		setIgnoreHighlightsHidden(false);
 		focusFindingRef.current = null;
+		initialFindingRef.current = null;
 		setZoomTarget(1);
 		setDocumentZoom(1);
 
