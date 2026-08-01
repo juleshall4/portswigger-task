@@ -208,10 +208,8 @@ interface PdfPageProps {
 	expandedFindingId: string | null;
 	findingNumbers: ReadonlyMap<string, number>;
 	findings: ContractFinding[];
-	ignoreHighlightsHidden: boolean;
 	onCollapseFinding: (findingId: string) => void;
 	onExpandFinding: (findingId: string) => void;
-	onIgnoreHoverChange: (hidden: boolean) => void;
 	onNextFinding: (findingId: string) => void;
 	onPageReady: (pageNumber: number) => void;
 	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
@@ -226,10 +224,8 @@ export function PdfPage({
 	expandedFindingId,
 	findingNumbers,
 	findings,
-	ignoreHighlightsHidden,
 	onCollapseFinding,
 	onExpandFinding,
-	onIgnoreHoverChange,
 	onNextFinding,
 	onPageReady,
 	onSelectFinding,
@@ -285,14 +281,6 @@ export function PdfPage({
 		findingNumbers
 	).filter(({ finding, segments: findingSegments }) =>
 		isBubbleAnchor(finding, findingSegments)
-	);
-	const enterIgnore = useCallback(
-		() => onIgnoreHoverChange(true),
-		[onIgnoreHoverChange]
-	);
-	const leaveIgnore = useCallback(
-		() => onIgnoreHoverChange(false),
-		[onIgnoreHoverChange]
 	);
 	const preventSelection = useCallback(
 		(event: MouseEvent<HTMLSpanElement>) => event.preventDefault(),
@@ -395,11 +383,9 @@ export function PdfPage({
 											return (
 												<span
 													aria-hidden="true"
-													className={`pointer-events-auto absolute rounded-sm ring-1 transition-opacity duration-150 ${ignoreHighlightsHidden ? "opacity-0" : "opacity-100 group-hover/highlight:opacity-0"} ${highlightClass.ignore}`}
+													className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass.ignore}`}
 													key={segment.id}
 													onMouseDown={preventSelection}
-													onMouseEnter={enterIgnore}
-													onMouseLeave={leaveIgnore}
 													style={style}
 												/>
 											);
