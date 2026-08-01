@@ -46,10 +46,10 @@ export function SplashPage() {
 				</section>
 
 				<section className="max-w-2xl">
-					<h1 className="max-w-md font-regular text-2xl text-white/85 leading-tight tracking-tight sm:text-3xl">
+					<h1 className="max-w-md font-regular text-2xl text-white/90 leading-tight tracking-tight sm:text-3xl">
 						A small experiment in making contract review easier.
 					</h1>
-					<p className="mt-3 max-w-sm font-regular text-sm text-white/55 leading-5">
+					<p className="mt-3 max-w-sm font-light text-sm text-white/70 leading-5">
 						A prototype exploring how AI could help legal teams get to the
 						unusual clauses faster while leaving the important decisions with a
 						person.
