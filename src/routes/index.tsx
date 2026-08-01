@@ -1,4 +1,4 @@
-import { RiDownloadLine, RiMarkPenFill } from "@remixicon/react";
+import { RiMarkPenFill } from "@remixicon/react";
 import { createFileRoute } from "@tanstack/react-router";
 import {
 	type KeyboardEvent,
@@ -14,6 +14,9 @@ import {
 } from "../components/pdf-queue/sidebar-width";
 import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
 import { AnalysisOverlay } from "../components/pdf-review/analysis-overlay";
+import { ExportNotesButton } from "../components/pdf-review/export-notes-button";
+import { exportReviewNotes } from "../components/pdf-review/export-review-notes";
+import type { ContractPage } from "../components/pdf-review/types";
 import { useContractReview } from "../components/pdf-review/use-contract-review";
 import { useReviewProgress } from "../components/pdf-review/use-review-progress";
 import { EditablePdfTitle } from "../components/pdf-viewer/editable-pdf-title";
@@ -21,6 +24,11 @@ import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
 import { ZoomControls } from "../components/pdf-viewer/zoom-controls";
 
 export const Route = createFileRoute("/")({ component: Home });
+
+interface ExtractedPageState {
+	pages: ContractPage[];
+	pdfId: string;
+}
 
 function Home() {
 	const [highlightsVisible, setHighlightsVisible] = useState(true);
@@ -31,7 +39,17 @@ function Home() {
 	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
 	const review = useContractReview(selectedPdf ?? null);
 	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
+	const [exportError, setExportError] = useState<string | null>(null);
+	const [exportingNotes, setExportingNotes] = useState(false);
+	const [extractedPageState, setExtractedPageState] =
+		useState<ExtractedPageState | null>(null);
+	const selectedPdfId = selectedPdf?.id;
+	const extractedPages =
+		extractedPageState?.pdfId === selectedPdfId
+			? (extractedPageState?.pages ?? [])
+			: [];
 	const progressError = [
+		exportError,
 		progress.storageError,
 		review.storageError,
 		review.error,
@@ -48,6 +66,42 @@ function Home() {
 	const toggleHighlights = useCallback(() => {
 		setHighlightsVisible((visible) => !visible);
 	}, []);
+	const handleTextReady = useCallback(
+		(nextPages: ContractPage[]) => {
+			if (selectedPdfId) {
+				setExtractedPageState({ pages: nextPages, pdfId: selectedPdfId });
+			}
+			setExportError(null);
+			review.prepare(nextPages);
+		},
+		[review.prepare, selectedPdfId]
+	);
+	const exportNotes = useCallback(async () => {
+		if (
+			!(
+				selectedPdf &&
+				review.status === "complete" &&
+				progress.findings.length &&
+				extractedPages.length
+			)
+		) {
+			return;
+		}
+
+		setExportError(null);
+		setExportingNotes(true);
+		try {
+			await exportReviewNotes({
+				documentName: selectedPdf.name,
+				findings: progress.findings,
+				pages: extractedPages,
+			});
+		} catch {
+			setExportError("Review notes could not be exported.");
+		} finally {
+			setExportingNotes(false);
+		}
+	}, [extractedPages, progress.findings, review.status, selectedPdf]);
 	const startSidebarResize = useCallback(
 		(event: PointerEvent<HTMLButtonElement>) => {
 			event.preventDefault();
@@ -92,6 +146,12 @@ function Home() {
 			globalThis.removeEventListener("pointerup", stop);
 		};
 	}, [resizingSidebar]);
+	useEffect(() => {
+		if (selectedPdfId) {
+			setExportError(null);
+			setExportingNotes(false);
+		}
+	}, [selectedPdfId]);
 
 	return (
 		<main
@@ -152,15 +212,16 @@ function Home() {
 							</button>
 						) : null}
 						{selectedPdf ? (
-							<button
-								aria-label="Export review"
-								className="ml-1 flex h-8 cursor-not-allowed items-center gap-1.5 rounded-md bg-white/6 px-2.5 text-white/45 text-xs"
-								disabled
-								type="button"
-							>
-								Export
-								<RiDownloadLine aria-hidden="true" className="size-3.5" />
-							</button>
+							<ExportNotesButton
+								enabled={Boolean(
+									review.status === "complete" &&
+										progress.findings.length &&
+										extractedPages.length &&
+										!exportingNotes
+								)}
+								loading={exportingNotes}
+								onClick={exportNotes}
+							/>
 						) : null}
 					</div>
 					<div
@@ -171,7 +232,7 @@ function Home() {
 				<PdfViewer
 					findings={progress.allFindings}
 					onTextError={review.failExtraction}
-					onTextReady={review.prepare}
+					onTextReady={handleTextReady}
 					pdf={selectedPdf ?? null}
 					progressError={progressError ?? null}
 					reviewFindings={progress.findings}
