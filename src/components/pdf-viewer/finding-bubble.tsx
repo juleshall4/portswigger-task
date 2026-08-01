@@ -4,6 +4,7 @@ import {
 	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
+	type PointerEvent,
 	useCallback,
 	useEffect,
 	useRef,
@@ -103,16 +104,25 @@ export function FindingBubble({
 			collapseTimerRef.current = null;
 		}
 	}, []);
-	const scheduleCollapse = useCallback(() => {
-		if (bubbleRef.current?.contains(globalThis.document.activeElement)) {
-			return;
-		}
-		cancelCollapse();
-		collapseTimerRef.current = globalThis.setTimeout(() => {
-			collapseTimerRef.current = null;
-			onCollapse(finding.id);
-		}, 120);
-	}, [cancelCollapse, finding.id, onCollapse]);
+	const scheduleCollapse = useCallback(
+		(event?: PointerEvent<HTMLFieldSetElement>) => {
+			if (
+				event?.relatedTarget instanceof globalThis.Node &&
+				bubbleRef.current?.contains(event.relatedTarget)
+			) {
+				return;
+			}
+			if (bubbleRef.current?.contains(globalThis.document.activeElement)) {
+				return;
+			}
+			cancelCollapse();
+			collapseTimerRef.current = globalThis.setTimeout(() => {
+				collapseTimerRef.current = null;
+				onCollapse(finding.id);
+			}, 120);
+		},
+		[cancelCollapse, finding.id, onCollapse]
+	);
 	useEffect(() => cancelCollapse, [cancelCollapse]);
 	const handleBlur = useCallback(
 		(event: FocusEvent<HTMLFieldSetElement>) => {
@@ -136,9 +146,15 @@ export function FindingBubble({
 		cancelCollapse();
 		onOpen(finding.id);
 	}, [cancelCollapse, finding.id, onOpen]);
-	const nextFinding = useCallback(() => {
-		onNext(finding.id);
-	}, [finding.id, onNext]);
+	const nextFinding = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) => {
+			event.preventDefault();
+			event.stopPropagation();
+			cancelCollapse();
+			onNext(finding.id);
+		},
+		[cancelCollapse, finding.id, onNext]
+	);
 	let panelPosition = "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
 	let panelOrigin = "origin-top";
 	if (placement === "right") {
@@ -183,7 +199,8 @@ export function FindingBubble({
 				</button>
 				<div
 					aria-hidden={!open}
-					className={`pointer-events-none absolute z-30 ${panelPosition} ${open ? "pointer-events-auto" : ""}`}
+					className={`${open ? "pointer-events-auto" : "pointer-events-none"} absolute z-30 ${panelPosition}`}
+					onPointerEnter={openFinding}
 				>
 					<div
 						className={`w-52 min-w-0 rounded-md border border-white/10 bg-surface-secondary p-2.5 text-white shadow-xl transition-transform duration-200 ease-in-out ${panelOrigin} ${open ? "scale-100" : "scale-0"}`}

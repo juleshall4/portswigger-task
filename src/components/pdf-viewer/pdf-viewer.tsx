@@ -47,41 +47,6 @@ const smoothScrollOptions = {
 const findingScrollEasing = (time: number) =>
 	time < 0.5 ? 2 * time * time : 1 - (-2 * time + 2) ** 2 / 2;
 
-function isInitialFindingAtTop(
-	scrollTop: number,
-	firstFindingId: string,
-	initialFindingId: string | null
-) {
-	return scrollTop <= 2 && initialFindingId === firstFindingId;
-}
-
-function getFindingToExpand(
-	nearest: { distance: number; findingId: string },
-	viewportHeight: number,
-	scrollTop: number,
-	firstFindingId: string,
-	initialFindingId: string | null
-) {
-	if (isInitialFindingAtTop(scrollTop, firstFindingId, initialFindingId)) {
-		return firstFindingId;
-	}
-	if (nearest.distance <= viewportHeight * 0.2) {
-		return nearest.findingId;
-	}
-	return null;
-}
-
-function getFindingToTrack(
-	nextFindingId: string,
-	scrollTop: number,
-	firstFindingId: string,
-	initialFindingId: string | null
-) {
-	return isInitialFindingAtTop(scrollTop, firstFindingId, initialFindingId)
-		? firstFindingId
-		: nextFindingId;
-}
-
 function centerFinding(
 	lenisRef: LenisRef | null,
 	findingId: string,
@@ -186,6 +151,7 @@ export function PdfViewer({
 	);
 	const activeFindingRef = useRef<string | null>(null);
 	const initialFindingRef = useRef<string | null>(null);
+	const skipActiveFindingRefreshRef = useRef(false);
 	const pdfId = pdf?.id;
 	const pdfUrl = pdf?.url;
 	const previousPdfUrlRef = useRef(pdfUrl);
@@ -267,9 +233,13 @@ export function PdfViewer({
 		[]
 	);
 	const finishFindingNavigation = useCallback((findingId: string) => {
-		setScrollRequest((current) =>
-			current?.findingId === findingId ? null : current
-		);
+		setScrollRequest((current) => {
+			if (current?.findingId !== findingId) {
+				return current;
+			}
+			skipActiveFindingRefreshRef.current = true;
+			return null;
+		});
 		if (focusFindingRef.current === findingId) {
 			globalThis.document
 				.getElementById(`finding-anchor-${findingId}`)
@@ -321,6 +291,7 @@ export function PdfViewer({
 		(findingId: string, target?: HTMLElement) => {
 			fitFinding();
 			setActiveFindingId(findingId);
+			setExpandedFindingId(findingId);
 			setScrollRequest({
 				findingId,
 				pageNumber: getFindingPageNumber(findingId, target),
@@ -469,7 +440,6 @@ export function PdfViewer({
 		}
 
 		const findingIds = new Set(reviewFindings.map((finding) => finding.id));
-		const firstFindingId = reviewFindings[0]?.id ?? "";
 		let scrollFrame: number | null = null;
 		const updateActiveFinding = () => {
 			if (scrollFrame !== null) {
@@ -525,32 +495,23 @@ export function PdfViewer({
 					nearest.distance + 24 >= current.distance
 						? current.findingId
 						: nearest.findingId;
-				const findingIdToExpand = getFindingToExpand(
-					nearest,
-					wrapperRect.height,
-					wrapper.scrollTop,
-					firstFindingId,
-					initialFindingRef.current
-				);
-				if (findingIdToExpand) {
+				if (nearest.distance <= wrapperRect.height * 0.2) {
 					setExpandedFindingId((expandedId) =>
-						expandedId === findingIdToExpand ? expandedId : findingIdToExpand
+						expandedId === nearest.findingId ? expandedId : nearest.findingId
 					);
 				}
-				const findingIdToTrack = getFindingToTrack(
-					nextFindingId,
-					wrapper.scrollTop,
-					firstFindingId,
-					initialFindingRef.current
-				);
-				activeFindingRef.current = findingIdToTrack;
+				activeFindingRef.current = nextFindingId;
 				setActiveFindingId((activeId) =>
-					activeId === findingIdToTrack ? activeId : findingIdToTrack
+					activeId === nextFindingId ? activeId : nextFindingId
 				);
 			});
 		};
 
-		updateActiveFinding();
+		if (skipActiveFindingRefreshRef.current) {
+			skipActiveFindingRefreshRef.current = false;
+		} else {
+			updateActiveFinding();
+		}
 		wrapper.addEventListener("scroll", updateActiveFinding, { passive: true });
 		return () => {
 			wrapper.removeEventListener("scroll", updateActiveFinding);
@@ -663,6 +624,7 @@ export function PdfViewer({
 		setIgnoreHighlightsHidden(false);
 		focusFindingRef.current = null;
 		initialFindingRef.current = null;
+		skipActiveFindingRefreshRef.current = false;
 		setZoomTarget(1);
 		setDocumentZoom(1);
 
