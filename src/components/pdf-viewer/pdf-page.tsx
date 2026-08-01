@@ -54,7 +54,11 @@ export function PdfPage({
 		}
 
 		const observer = new IntersectionObserver(
-			([entry]) => setPageVisible(entry?.isIntersecting ?? false),
+			([entry]) => {
+				if (entry?.isIntersecting) {
+					setPageVisible(true);
+				}
+			},
 			{ rootMargin: "800px 0px" }
 		);
 		observer.observe(page);
@@ -163,7 +167,7 @@ export function PdfPage({
 					role="img"
 				/>
 				{showHighlights ? (
-					<div className="pointer-events-none absolute inset-0">
+					<div className="pointer-events-none absolute inset-0 z-10">
 						{highlights.map(({ finding, segments: findingSegments }) => {
 							const selected = activeFindingId === finding.id;
 							let lookClass = highlightClass.look;
