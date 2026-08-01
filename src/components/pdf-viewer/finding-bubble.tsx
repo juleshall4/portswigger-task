@@ -4,10 +4,7 @@ import {
 	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
-	type PointerEvent,
 	useCallback,
-	useEffect,
-	useRef,
 } from "react";
 import type { ContractFinding, TextSegment } from "../pdf-review/types";
 
@@ -90,70 +87,42 @@ export function FindingBubble({
 	placement,
 	style,
 }: FindingBubbleProps) {
-	const bubbleRef = useRef<HTMLFieldSetElement>(null);
-	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const selectFinding = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
 			onSelect(finding.id, event.currentTarget);
 		},
 		[finding.id, onSelect]
 	);
-	const cancelCollapse = useCallback(() => {
-		if (collapseTimerRef.current !== null) {
-			clearTimeout(collapseTimerRef.current);
-			collapseTimerRef.current = null;
-		}
-	}, []);
-	const scheduleCollapse = useCallback(
-		(event?: PointerEvent<HTMLFieldSetElement>) => {
-			if (
-				event?.relatedTarget instanceof globalThis.Node &&
-				bubbleRef.current?.contains(event.relatedTarget)
-			) {
-				return;
-			}
-			if (bubbleRef.current?.contains(globalThis.document.activeElement)) {
-				return;
-			}
-			cancelCollapse();
-			collapseTimerRef.current = globalThis.setTimeout(() => {
-				collapseTimerRef.current = null;
-				onCollapse(finding.id);
-			}, 120);
-		},
-		[cancelCollapse, finding.id, onCollapse]
-	);
-	useEffect(() => cancelCollapse, [cancelCollapse]);
-	const handleBlur = useCallback(
-		(event: FocusEvent<HTMLFieldSetElement>) => {
-			if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-				scheduleCollapse();
-			}
-		},
-		[scheduleCollapse]
-	);
 	const handleKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLFieldSetElement>) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
-				cancelCollapse();
 				onCollapse(finding.id);
 			}
 		},
-		[cancelCollapse, finding.id, onCollapse]
+		[finding.id, onCollapse]
 	);
 	const openFinding = useCallback(() => {
-		cancelCollapse();
 		onOpen(finding.id);
-	}, [cancelCollapse, finding.id, onOpen]);
+	}, [finding.id, onOpen]);
+	const handleFocus = useCallback(
+		(event: FocusEvent<HTMLFieldSetElement>) => {
+			if (
+				event.target instanceof globalThis.HTMLElement &&
+				event.target.matches(":focus-visible")
+			) {
+				openFinding();
+			}
+		},
+		[openFinding]
+	);
 	const nextFinding = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
 			event.preventDefault();
 			event.stopPropagation();
-			cancelCollapse();
 			onNext(finding.id);
 		},
-		[cancelCollapse, finding.id, onNext]
+		[finding.id, onNext]
 	);
 	let panelPosition = "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
 	let panelOrigin = "origin-top";
@@ -170,16 +139,12 @@ export function FindingBubble({
 
 	return (
 		<>
-			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the fieldset is the hover boundary for the bubble trigger */}
+			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the fieldset groups the bubble keyboard interaction surface */}
 			<fieldset
 				className="pointer-events-auto absolute z-30 min-w-0 border-0 p-0"
 				data-finding-bubble={finding.id}
-				onBlur={handleBlur}
-				onFocus={openFinding}
+				onFocus={handleFocus}
 				onKeyDown={handleKeyDown}
-				onPointerEnter={openFinding}
-				onPointerLeave={scheduleCollapse}
-				ref={bubbleRef}
 				style={{
 					...style,
 					zoom: "calc(var(--pdf-ui-scale, 1) * var(--pdf-bubble-scale, 1))",
@@ -200,7 +165,6 @@ export function FindingBubble({
 				<div
 					aria-hidden={!open}
 					className={`${open ? "pointer-events-auto" : "pointer-events-none"} absolute z-30 ${panelPosition}`}
-					onPointerEnter={openFinding}
 				>
 					<div
 						className={`w-52 min-w-0 rounded-md border border-white/10 bg-surface-secondary p-2.5 text-white shadow-xl transition-transform duration-200 ease-in-out ${panelOrigin} ${open ? "scale-100" : "scale-0"}`}
@@ -211,7 +175,7 @@ export function FindingBubble({
 					>
 						{open ? (
 							<>
-								<p className="break-words text-white/80 text-xs leading-4">
+								<p className="break-words font-medium text-[13px] text-white/80 leading-5">
 									{finding.summary}
 								</p>
 								<div className="mt-2 flex items-center justify-between gap-2">

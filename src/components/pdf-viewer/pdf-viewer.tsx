@@ -47,6 +47,35 @@ const smoothScrollOptions = {
 const findingScrollEasing = (time: number) =>
 	time < 0.5 ? 2 * time * time : 1 - (-2 * time + 2) ** 2 / 2;
 
+interface FindingCandidate {
+	distance: number;
+	findingId: string;
+}
+
+function getTrackedFindingId(
+	candidates: FindingCandidate[],
+	currentFindingId: string | null,
+	atDocumentTop: boolean,
+	firstFindingId: string | undefined,
+	explicitFindingId: string | null
+) {
+	const [nearest] = candidates;
+	if (!nearest) {
+		return null;
+	}
+	if (atDocumentTop) {
+		return explicitFindingId ?? firstFindingId ?? nearest.findingId;
+	}
+	const current = currentFindingId
+		? candidates.find(({ findingId }) => findingId === currentFindingId)
+		: undefined;
+	return current &&
+		current.findingId !== nearest.findingId &&
+		nearest.distance + 24 >= current.distance
+		? current.findingId
+		: nearest.findingId;
+}
+
 function centerFinding(
 	lenisRef: LenisRef | null,
 	findingId: string,
@@ -143,15 +172,11 @@ export function PdfViewer({
 	const [error, setError] = useState<string | null>(null);
 	const [pages, setPages] = useState<ContractPage[]>([]);
 	const [viewer, setViewer] = useState<HTMLElement | null>(null);
-	const [ignoreHighlightsHidden, setIgnoreHighlightsHidden] = useState(false);
 	const [pdfTransitionReady, setPdfTransitionReady] = useState(true);
 	const [readyPages, setReadyPages] = useState<Set<number>>(new Set());
-	const ignoreHoverReleaseRef = useRef<ReturnType<typeof setTimeout> | null>(
-		null
-	);
 	const activeFindingRef = useRef<string | null>(null);
 	const initialFindingRef = useRef<string | null>(null);
-	const skipActiveFindingRefreshRef = useRef(false);
+	const explicitFindingRef = useRef<string | null>(null);
 	const pdfId = pdf?.id;
 	const pdfUrl = pdf?.url;
 	const previousPdfUrlRef = useRef(pdfUrl);
@@ -233,13 +258,9 @@ export function PdfViewer({
 		[]
 	);
 	const finishFindingNavigation = useCallback((findingId: string) => {
-		setScrollRequest((current) => {
-			if (current?.findingId !== findingId) {
-				return current;
-			}
-			skipActiveFindingRefreshRef.current = true;
-			return null;
-		});
+		setScrollRequest((current) =>
+			current?.findingId === findingId ? null : current
+		);
 		if (focusFindingRef.current === findingId) {
 			globalThis.document
 				.getElementById(`finding-anchor-${findingId}`)
@@ -289,6 +310,7 @@ export function PdfViewer({
 	);
 	const selectFinding = useCallback(
 		(findingId: string, target?: HTMLElement) => {
+			explicitFindingRef.current = findingId;
 			fitFinding();
 			setActiveFindingId(findingId);
 			setExpandedFindingId(findingId);
@@ -330,28 +352,6 @@ export function PdfViewer({
 			return next;
 		});
 	}, []);
-	const onIgnoreHoverChange = useCallback((hidden: boolean) => {
-		if (ignoreHoverReleaseRef.current !== null) {
-			clearTimeout(ignoreHoverReleaseRef.current);
-			ignoreHoverReleaseRef.current = null;
-		}
-		if (hidden) {
-			setIgnoreHighlightsHidden(true);
-			return;
-		}
-		ignoreHoverReleaseRef.current = setTimeout(() => {
-			ignoreHoverReleaseRef.current = null;
-			setIgnoreHighlightsHidden(false);
-		}, 80);
-	}, []);
-	useEffect(
-		() => () => {
-			if (ignoreHoverReleaseRef.current !== null) {
-				clearTimeout(ignoreHoverReleaseRef.current);
-			}
-		},
-		[]
-	);
 	const skimNextFinding = useCallback(() => {
 		const nextFindingId = getNextFindingId(reviewFindings, activeFindingId);
 		if (nextFindingId) {
@@ -404,7 +404,6 @@ export function PdfViewer({
 		zoomTarget,
 	]);
 	useEffect(() => {
-		setActiveFindingId(null);
 		if (reviewFindings.length) {
 			fitFinding();
 		}
@@ -449,6 +448,10 @@ export function PdfViewer({
 				scrollFrame = null;
 				const wrapperRect = wrapper.getBoundingClientRect();
 				const viewportCenter = wrapperRect.top + wrapperRect.height / 2;
+				const atDocumentTop = wrapper.scrollTop <= 2;
+				if (!atDocumentTop) {
+					explicitFindingRef.current = null;
+				}
 				const candidates = Array.from(
 					wrapper.querySelectorAll<HTMLButtonElement>(
 						"button[data-finding-highlight-id]"
@@ -471,33 +474,27 @@ export function PdfViewer({
 							findingId,
 						};
 					})
-					.filter(
-						(
-							candidate
-						): candidate is {
-							findingId: string;
-							distance: number;
-						} => Boolean(candidate)
+					.filter((candidate): candidate is FindingCandidate =>
+						Boolean(candidate)
 					)
 					.sort((left, right) => left.distance - right.distance);
 				const [nearest] = candidates;
 				if (!nearest) {
 					return;
 				}
-				const current = activeFindingRef.current
-					? candidates.find(
-							(candidate) => candidate.findingId === activeFindingRef.current
-						)
-					: undefined;
-				const nextFindingId =
-					current &&
-					current.findingId !== nearest.findingId &&
-					nearest.distance + 24 >= current.distance
-						? current.findingId
-						: nearest.findingId;
-				if (nearest.distance <= wrapperRect.height * 0.2) {
+				const nextFindingId = getTrackedFindingId(
+					candidates,
+					activeFindingRef.current,
+					atDocumentTop,
+					reviewFindings[0]?.id,
+					explicitFindingRef.current
+				);
+				if (!nextFindingId) {
+					return;
+				}
+				if (atDocumentTop || nearest.distance <= wrapperRect.height * 0.2) {
 					setExpandedFindingId((expandedId) =>
-						expandedId === nearest.findingId ? expandedId : nearest.findingId
+						expandedId === nextFindingId ? expandedId : nextFindingId
 					);
 				}
 				activeFindingRef.current = nextFindingId;
@@ -507,11 +504,6 @@ export function PdfViewer({
 			});
 		};
 
-		if (skipActiveFindingRefreshRef.current) {
-			skipActiveFindingRefreshRef.current = false;
-		} else {
-			updateActiveFinding();
-		}
 		wrapper.addEventListener("scroll", updateActiveFinding, { passive: true });
 		return () => {
 			wrapper.removeEventListener("scroll", updateActiveFinding);
@@ -621,10 +613,9 @@ export function PdfViewer({
 		setPages([]);
 		setReadyPages(new Set());
 		setScrollRequest(null);
-		setIgnoreHighlightsHidden(false);
 		focusFindingRef.current = null;
 		initialFindingRef.current = null;
-		skipActiveFindingRefreshRef.current = false;
+		explicitFindingRef.current = null;
 		setZoomTarget(1);
 		setDocumentZoom(1);
 
@@ -715,11 +706,9 @@ export function PdfViewer({
 								expandedFindingId={expandedFindingId}
 								findingNumbers={findingNumbers}
 								findings={findings}
-								ignoreHighlightsHidden={ignoreHighlightsHidden}
 								key={pageNumber}
 								onCollapseFinding={collapseFinding}
 								onExpandFinding={expandFinding}
-								onIgnoreHoverChange={onIgnoreHoverChange}
 								onNextFinding={nextFinding}
 								onPageReady={markPageReady}
 								onSelectFinding={selectFinding}
