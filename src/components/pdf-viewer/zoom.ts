@@ -3,7 +3,7 @@ export function getNextZoom(current: number, deltaY: number) {
 }
 
 export function getSmoothedZoom(current: number, target: number) {
-	const next = current + (target - current) * 0.2;
+	const next = current + (target - current) * 0.28;
 	return Math.abs(target - next) < 0.001 ? target : next;
 }
 
