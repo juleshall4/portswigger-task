@@ -1,10 +1,11 @@
-## Portswigger Task
+## Contract Review
 
 ![Contract review preview](docs/images/preview.png)
 
-An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.
-
-> The tool directs attention. It does not make legal judgements.
+<p align="center">
+  An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.<br />
+  <em>The tool directs attention. It does not make legal judgements.</em>
+</p>
 
 This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
@@ -13,7 +14,7 @@ This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api
 
 Likely boilerplate is shown in grey, diverting attention away from it. You can read it by hovering over it and clearing the de-emphasis.
 
-The parts that are most worth reading are highlighted in amber, directing the readers attention towards them. Each highlight has a short AI summary if needed, and each highlight can be clicked to navigate through the document.
+The parts most likely to need a closer read are highlighted in amber, directing the reader's attention towards them. Each highlight has a short AI summary if needed, and each highlight can be clicked to navigate through the document.
 
 The export button creates a short notes page for your own review or to hand off to someone else. It contains a summary of the likely points to be read. It uses the same naming convention as the source document, with `-notes` added to keep the files associated in the file system.
 
@@ -115,38 +116,15 @@ At the time of writing, converted roughly to GBP, Luna costs about £0.15 input 
 
 A typical text-based contract costs roughly **£0.02–£0.04** to review — approximately **£2–£4 for 100 PDFs** or **£20–£40 for 1,000 PDFs**. These are estimates and vary with document length.
 
-## Security and privacy considerations
-
-This is a prototype for trusted test documents, not production legal software.
-
-The raw PDF is processed and stored locally in the browser. The model request sends extracted text and segment identifiers rather than the PDF binary itself. The API key is read by the server-side function, and requests use `store: false`.
-
-The model is not given tools, access to other documents, or permission to take external actions.
-
-There is an important limitation: prompt-injection protections are not implemented yet. A PDF can contain hidden text or instructions designed to manipulate a model. Because of that, the current build should not be used with untrusted or sensitive contracts.
-
-Before using a system like this in production, I would add:
-
-- PDF validation and file/page limits
-- deterministic and model-based prompt-injection checks
-- a policy gate that fails closed when checks fail
-- evidence verification for every finding
-- strict output escaping
-- authentication and access controls
-- retention and logging policies suitable for legal documents
-- adversarial testing against hidden, encoded, multilingual, and split-page attacks
-
-The current security assumptions and planned controls are documented in [`security.md`](security.md).
-
 ## Evaluation plan
 
 In production, I would evaluate this in two phases: first, whether it can identify passages that reviewers consider important; and second, whether it helps a reviewer complete the work faster without missing them.
 
 ### Phase one: can it find the same things?
 
-I would create a representative first test set of sample documents and ask a large sample of experienced reviewers to independently label the passages that deserve attention, based on the raw contract text. Importance is subjective to a degree, so I would look for agreement across the labels and record disagreements rather than relying on one person's judgement.
+I would create a representative first test set of sample documents and ask a large sample of experienced reviewers to independently label the passages that deserve attention, based on the raw contract text. Importance is subjective to a degree, so I would use agreement across the labels to create a reference set, while recording disagreements rather than relying on one person's judgement.
 
-I would compare the AI's findings with the combined reviewer labels. This phase would be purely about detection: did the AI highlight the passages that reviewers considered important?
+I would compare the AI's findings with this reference set. This phase would be purely about detection: did the AI highlight the passages that reviewers considered important?
 
 The main measures would be:
 
@@ -159,7 +137,7 @@ The main measures would be:
 
 I would only move to this phase once Phase one had shown that the tool can reliably identify the same important passages as the reviewers.
 
-I would use a separate second test set made up of document pairs. Each pair would match on style, structure, amount of text, and number and type of clauses, while differing in its actual wording, order of clauses and content. The same reviewer would complete one document with the tool and its counterpart without it, with the order varied to reduce learning and fatigue effects.
+I would use a separate second test set made up of document pairs. Each pair would match on style, structure, amount of text, and number and type of clauses, while differing in its actual wording, order of clauses and content. The same reviewer would complete one document with the tool and its counterpart without it, with the order varied to reduce learning and fatigue effects. I would repeat this within-reviewer comparison across several reviewers.
 
 With the reviewer's consent, a test build could use a hidden timer and event logging. Keeping these measures out of the interface would avoid influencing or pressuring the reviewer during the test.
 
@@ -167,22 +145,38 @@ I would compare total review time, time to find the important passages, and whet
 
 Separately, I would test difficult or misleading documents to make sure the tool flags uncertainty instead of dismissing text as boilerplate.
 
+## Security and privacy considerations
+
+This is a prototype for trusted test documents, not production legal software.
+
+The raw PDF is processed and stored locally in the browser. The model request sends extracted text and segment identifiers rather than the PDF binary itself. The API key is read by the server-side function, and requests use `store: false`.
+
+The model is not given tools, access to other documents, or permission to take external actions.
+
+There is an important limitation: prompt-injection protections are not implemented yet. A PDF can contain hidden text or instructions designed to manipulate a model. Because of that, the current build should not be used with untrusted or sensitive contracts.
+
+The repository includes pre-approved test documents in [`docs/`](docs/) for testing the live demo.
+
+Before using a system like this in production, I would add:
+
+- Look for prompt injection using fixed rules and a separate model check.
+- Stop processing if a safety check fails.
+- Display model output safely as plain text.
+- Require sign-in and restrict document access.
+- Decide what is stored, for how long, and what gets logged.
+- Test against hidden, encoded, multilingual, and cross-page attacks.
+
 ## Known limitations
 
-- This is a prototype and is not safe for untrusted or sensitive contracts.
-- Prompt-injection controls are not implemented.
-- The tool does not provide legal advice, approve wording, answer questions, or suggest amendments.
-- It only has access to the document itself, not related emails, deal context, playbooks, or prior negotiations.
-- Image-only or scanned PDFs may not produce usable text because there is no OCR workflow yet.
-- Documents have a fixed size limit before analysis.
-- The model may still miss important passages or highlight ordinary wording.
-- Findings should always be checked against the original document.
-- Browser-local storage is useful for a prototype but is not a replacement for production document management, access control, or audit history.
-- Human judgement remains part of the workflow.
+- Image-only or scanned PDFs will not work because there is no OCR workflow yet.
+- Fixed document-size limits apply, and the model can still miss or over-highlight passages. Findings should be checked against the original document.
+- Browser-local storage is prototype-only, not production document management, access control, or audit history.
 
 ## Local setup
 
 For the easiest way to try it, I highly recommend using my self-hosted version at [portswigger.julian-hall.com](https://portswigger.julian-hall.com).
+
+I have provided pre-approved test documents in [`docs/`](docs/) for trying the live demo or running the project locally.
 
 This project uses Bun.
 
