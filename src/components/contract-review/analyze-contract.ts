@@ -1,5 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import type {
+	AnalysisDebugCandidate,
+	AnalysisDebugChunk,
+	AnalysisDebugClassification,
+	AnalysisDebugJsonValue,
+	AnalysisDebugReport,
+	AnalysisDebugSegment,
+	AnalysisDebugUsage,
 	ContractAnalysis,
 	ContractFinding,
 	FindingCategory,
@@ -29,6 +36,8 @@ const categories = new Set<FindingCategory>(["ignore", "look"]);
 const maxSummaryWords = 30;
 const whitespacePattern = /\s+/;
 const chunkCharacterLimit = 12_000;
+const candidatePromptVersion = "candidate-v1";
+const adjudicationPromptVersion = "adjudication-v1";
 
 function countWords(value: string) {
 	const trimmed = value.trim();
@@ -319,6 +328,71 @@ interface StructuredRequest {
 	stage: string;
 }
 
+interface StructuredResponse {
+	output: unknown;
+	requestId: string | null;
+	usage: AnalysisDebugUsage;
+}
+
+function getNumber(value: unknown) {
+	return typeof value === "number" ? value : null;
+}
+
+function getUsage(value: unknown): AnalysisDebugUsage {
+	if (!(value && typeof value === "object" && "usage" in value)) {
+		return {
+			inputTokens: null,
+			outputTokens: null,
+			reasoningTokens: null,
+			totalTokens: null,
+		};
+	}
+
+	const { usage } = value as { usage?: unknown };
+	if (!(usage && typeof usage === "object")) {
+		return {
+			inputTokens: null,
+			outputTokens: null,
+			reasoningTokens: null,
+			totalTokens: null,
+		};
+	}
+
+	const details = (usage as { output_tokens_details?: unknown })
+		.output_tokens_details;
+	const reasoningTokens =
+		details && typeof details === "object"
+			? getNumber((details as { reasoning_tokens?: unknown }).reasoning_tokens)
+			: null;
+
+	return {
+		inputTokens: getNumber((usage as { input_tokens?: unknown }).input_tokens),
+		outputTokens: getNumber(
+			(usage as { output_tokens?: unknown }).output_tokens
+		),
+		reasoningTokens,
+		totalTokens: getNumber((usage as { total_tokens?: unknown }).total_tokens),
+	};
+}
+
+function addUsage(left: AnalysisDebugUsage, right: AnalysisDebugUsage) {
+	const add = (first: number | null, second: number | null) =>
+		first === null || second === null ? null : first + second;
+	return {
+		inputTokens: add(left.inputTokens, right.inputTokens),
+		outputTokens: add(left.outputTokens, right.outputTokens),
+		reasoningTokens: add(left.reasoningTokens, right.reasoningTokens),
+		totalTokens: add(left.totalTokens, right.totalTokens),
+	};
+}
+
+const emptyUsage = (): AnalysisDebugUsage => ({
+	inputTokens: 0,
+	outputTokens: 0,
+	reasoningTokens: 0,
+	totalTokens: 0,
+});
+
 async function requestStructuredOutput({
 	apiKey,
 	input,
@@ -329,7 +403,7 @@ async function requestStructuredOutput({
 	name,
 	maxOutputTokens,
 	stage,
-}: StructuredRequest) {
+}: StructuredRequest): Promise<StructuredResponse> {
 	const response = await fetch("https://api.openai.com/v1/responses", {
 		body: JSON.stringify({
 			input: JSON.stringify(input),
@@ -358,13 +432,18 @@ async function requestStructuredOutput({
 		throw new Error(`OpenAI ${stage} failed (${response.status}).`);
 	}
 
-	const outputText = getOutputText(await response.json());
+	const responseBody = await response.json();
+	const outputText = getOutputText(responseBody);
 	if (!outputText) {
 		throw new Error(`OpenAI returned no ${stage}.`);
 	}
 
 	try {
-		return JSON.parse(outputText) as unknown;
+		return {
+			output: JSON.parse(outputText) as unknown,
+			requestId: response.headers.get("x-request-id"),
+			usage: getUsage(responseBody),
+		};
 	} catch (error) {
 		throw new Error(`OpenAI returned invalid JSON for ${stage}.`, {
 			cause: error,
@@ -389,6 +468,80 @@ function createIgnoreAnalysis(input: AnalysisInput): ContractAnalysis {
 			createIgnoredFinding(flattenSegments(input).map(({ id }) => id)),
 		],
 		revision: crypto.randomUUID(),
+	};
+}
+
+interface DebugCandidateGroup extends AnalysisDebugCandidate {
+	source: string;
+}
+
+interface DebugReportInput {
+	adjudicationStage: AnalysisDebugReport["adjudicationStage"];
+	analysis: ContractAnalysis;
+	candidateStage: AnalysisDebugReport["candidateStage"];
+	candidates: DebugCandidateGroup[];
+	classifications: AnalysisDebugClassification[];
+	documentName: string;
+	input: AnalysisInput;
+	startedAt: number;
+}
+
+function createDebugReport({
+	analysis,
+	candidateStage,
+	candidates,
+	documentName,
+	input,
+	startedAt,
+	adjudicationStage,
+	classifications,
+}: DebugReportInput): AnalysisDebugReport {
+	const candidateIdByClassificationId = new Map(
+		candidates.map((candidate) => [candidate.classificationId, candidate.id])
+	);
+	const classificationBySegmentId = new Map<
+		string,
+		AnalysisDebugClassification
+	>();
+	for (const classification of classifications) {
+		for (const segmentId of classification.segmentIds) {
+			classificationBySegmentId.set(segmentId, classification);
+		}
+	}
+	const finalFindingBySegmentId = new Map<string, string>();
+	for (const finding of analysis.findings) {
+		for (const segmentId of finding.segmentIds) {
+			finalFindingBySegmentId.set(segmentId, finding.id);
+		}
+	}
+	const segments: AnalysisDebugSegment[] = flattenSegments(input).map(
+		(segment) => {
+			const classification = classificationBySegmentId.get(segment.id);
+			return {
+				candidateCategory: classification?.category ?? "ignore",
+				candidateId: classification
+					? (candidateIdByClassificationId.get(classification.id) ?? null)
+					: null,
+				candidateReason: classification?.reason ?? "",
+				classificationId: classification?.id ?? "unknown",
+				finalFindingId: finalFindingBySegmentId.get(segment.id) ?? null,
+				id: segment.id,
+				pageNumber: segment.pageNumber,
+				text: segment.text,
+			};
+		}
+	);
+
+	return {
+		adjudicationStage,
+		analysisRevision: analysis.revision,
+		candidateStage,
+		documentName,
+		durationMs: Math.round(performance.now() - startedAt),
+		finalAnalysis: analysis,
+		generatedAt: new Date().toISOString(),
+		segments,
+		version: 1,
 	};
 }
 
@@ -491,6 +644,7 @@ export function normalizeFinalAnalysis(
 export const analyzeContract = createServerFn({ method: "POST" })
 	.validator(validateInput)
 	.handler(async ({ data }) => {
+		const startedAt = performance.now();
 		const apiKey = process.env.OPENAI_API_KEY;
 		if (!apiKey) {
 			throw new Error(
@@ -499,9 +653,11 @@ export const analyzeContract = createServerFn({ method: "POST" })
 		}
 
 		const chunks = createAnalysisChunks(data);
-		const chunkClassifications = await Promise.all(
+		const candidateStartedAt = performance.now();
+		const chunkResults = await Promise.all(
 			chunks.map(async (chunk) => {
-				const output = await requestStructuredOutput({
+				const chunkStartedAt = performance.now();
+				const response = await requestStructuredOutput({
 					apiKey,
 					input: {
 						chunkCount: chunk.total,
@@ -516,29 +672,89 @@ export const analyzeContract = createServerFn({ method: "POST" })
 					schema: candidateSchema,
 					stage: `candidate classification for chunk ${chunk.index}`,
 				});
-				return validateChunkClassifications(output, chunk);
+				return {
+					chunk,
+					classifications: validateChunkClassifications(response.output, chunk),
+					durationMs: Math.round(performance.now() - chunkStartedAt),
+					requestId: response.requestId,
+					usage: response.usage,
+				};
 			})
 		);
-		const classifications = chunkClassifications.flat();
+		const candidateDurationMs = Math.round(
+			performance.now() - candidateStartedAt
+		);
+		const classifications = chunkResults.flatMap(
+			({ chunk, classifications: chunkGroups }) =>
+				chunkGroups.map((classification, groupIndex) => ({
+					...classification,
+					chunkIndex: chunk.index,
+					id: `classification-${chunk.index}-${groupIndex + 1}`,
+				}))
+		);
+		const candidateChunks: AnalysisDebugChunk[] = chunkResults.map(
+			({ chunk, durationMs, requestId, usage }) => ({
+				classifications: classifications.filter(
+					(classification) => classification.chunkIndex === chunk.index
+				),
+				durationMs,
+				index: chunk.index,
+				requestId,
+				segmentIds: chunk.segments.map(({ id }) => id),
+				total: chunk.total,
+				usage,
+			})
+		);
+		const candidateUsage = chunkResults.reduce(
+			(total, { usage }) => addUsage(total, usage),
+			emptyUsage()
+		);
+		const candidateStage: AnalysisDebugReport["candidateStage"] = {
+			chunks: candidateChunks,
+			durationMs: candidateDurationMs,
+			model: "gpt-5.6-luna",
+			promptVersion: candidatePromptVersion,
+			reasoningEffort: "low",
+			usage: candidateUsage,
+		};
 		const segmentText = new Map(
 			flattenSegments(data).map((segment) => [segment.id, segment.text])
 		);
-		const candidateGroups = classifications
+		const candidateGroups: DebugCandidateGroup[] = classifications
 			.filter(({ category }) => category === "look")
-			.map(({ reason, segmentIds }) => ({
-				reason,
-				segmentIds,
-				source: segmentIds.map((id) => segmentText.get(id)).join(" "),
-			}));
+			.map(
+				({ id: classificationId, chunkIndex, reason, segmentIds }, index) => ({
+					chunkIndex,
+					classificationId,
+					id: `candidate-${index + 1}`,
+					reason,
+					segmentIds,
+					source: segmentIds.map((id) => segmentText.get(id)).join(" "),
+				})
+			);
 
 		if (!candidateGroups.length) {
-			return createIgnoreAnalysis(data);
+			const analysis = createIgnoreAnalysis(data);
+			return {
+				analysis,
+				debugReport: createDebugReport({
+					adjudicationStage: null,
+					analysis,
+					candidateStage,
+					candidates: candidateGroups,
+					classifications,
+					documentName: data.documentName,
+					input: data,
+					startedAt,
+				}),
+			};
 		}
 
 		const candidateIds = new Set(
 			candidateGroups.flatMap(({ segmentIds }) => segmentIds)
 		);
-		const finalOutput = await requestStructuredOutput({
+		const adjudicationStartedAt = performance.now();
+		const finalResponse = await requestStructuredOutput({
 			apiKey,
 			input: {
 				candidates: candidateGroups,
@@ -552,6 +768,33 @@ export const analyzeContract = createServerFn({ method: "POST" })
 			schema: adjudicationSchema,
 			stage: "final contract adjudication",
 		});
-
-		return normalizeFinalAnalysis(finalOutput, data, candidateIds);
+		const analysis = normalizeFinalAnalysis(
+			finalResponse.output,
+			data,
+			candidateIds
+		);
+		return {
+			analysis,
+			debugReport: createDebugReport({
+				adjudicationStage: {
+					candidates: candidateGroups.map(
+						({ source: _, ...candidate }) => candidate
+					),
+					durationMs: Math.round(performance.now() - adjudicationStartedAt),
+					model: "gpt-5.6-terra",
+					output: finalResponse.output as AnalysisDebugJsonValue,
+					promptVersion: adjudicationPromptVersion,
+					reasoningEffort: "medium",
+					requestId: finalResponse.requestId,
+					usage: finalResponse.usage,
+				},
+				analysis,
+				candidateStage,
+				candidates: candidateGroups,
+				classifications,
+				documentName: data.documentName,
+				input: data,
+				startedAt,
+			}),
+		};
 	});

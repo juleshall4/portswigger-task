@@ -1,0 +1,74 @@
+Full job description
+
+The role
+PortSwigger is going all-in on AI. Not as a side project, not as a slogan - as the central way we intend to work across every part of the business. This role is one of a small number of people who will help us actually do that.
+
+It’s a role for a builder. You’ll drop into hard, unscoped AI problems across the business, usually in the parts that haven’t figured AI out yet. You’ll embed alongside the people closest to the work for a few weeks, ship something that actually makes things better, hand it over, and then move on to the next problem. You’ll be scoping the problem area, designing and building with the domain experts, breaking things, testing things, laughing and swearing through the 99 failures before the run that finally works. Roving, not tribe-aligned. Always in the work, never stuck only writing slides about it.
+
+About you
+You’re fanatical about AI. It’s rewired how you live.
+
+You wake up and check what dropped overnight - a model release, a new agent framework, a benchmark, a product launch - and if something interesting landed, half your morning’s gone to testing whether it beats what you’re already using.
+
+Your weekend project is the next tool you wanted that nobody had built yet. Your home is full of little things you’ve stitched together for yourself - the budget tracker, the meal planner, the story generator for your kid - but that was the starting point, not the destination. The tinkering has levelled up since: agents that run while you sleep, systems plugged into each other so you’re not the glue between them, tools with real users who depend on them daily. Your browser history is release notes and changelogs and half a dozen Discord tabs.
+
+You have personal subscriptions to several AI products and you’ve played with many more. Within hours of a new one dropping you’re inside it, running it against your work and forming opinions about which model or platform to reach for, for what, and why. You switch tools when the industry moves — you’re not loyal to anything that stops being the best.
+
+You can’t shut up about it. Friends gently take the piss. You don’t mind, because you can see what’s coming and they can’t yet.
+
+You’re working smarter than you ever have - and loving it. The AI lever is so big that you’re getting 10x more done in 1.5x the time, and you keep finding more.
+
+You’re probably a bit stuck, though. Your current employer treats AI as a side project - the tooling is blocked, the spend is capped, the ambition is missing. You’ve found yourself pushing for better tooling, clearer permission, and more ambition because you can see the opportunity being missed. You want to be somewhere it’s taken seriously. That’s the bit that’s going to make this role grab you.
+
+You don’t just talk about AI - you build for it. You’ve taken an ambiguous brief, with no spec and no team, and produced a working thing under your own steam. Recently. You don’t quite trust your own demo, so you measured whether it actually helped - before and after, on the real thing - because you’re as interested in the evals as you are in the build. You leave an artefact trail - repos, prototypes, write-ups, side projects - and that’s how we’ll get to know you: we read what you’ve made, not just what you say about it.
+
+You think in workflows, not vibe coded apps. The question that excites you the most isn’t “what could I build for this?” - it’s “what should this whole process look like now?” You wire systems into each other and let the work flow between them, keeping people where their judgement genuinely matters. And you’ve thought hard about where that balance sits today, where it’s heading, and what it means for whole industries - you’ll argue the case with anyone who fancies it.
+
+You travel light across domains. Drop you into legal, marketing, customer success, recruitment, operations, finance, data - and you see the agentic opportunity quickly. You aren’t thrown by unfamiliar subject matter. You work alongside the domain expert, not above them. You ask the right question to get the context you (and the AI) need to do good work. You’re good at figuring out what someone really wants, not just what they say they want. You explain how AI works in a way that lands with the person actually doing the job.
+
+You bring energy without performing. You don’t have to be a jazzy extrovert - but you’re personally lit up by what’s possible, and that pulls people along. Sceptics walk away from a conversation with you wanting to try something.
+
+
+Requirements
+
+What you’ll do
+In short: drop in, ship something useful, move on. Short, sharp sprints - usually a fortnight, sometimes longer - each in a different corner of the business.
+
+Picture a Monday two months from now. You’re embedded with our legal team for the fortnight - shadowing a contract review, working out where the friction is, building a working AI thing that saves a lawyer hours, evaluating it properly, and handing it over so it keeps running when you leave. Two weeks later you’re with marketing on a different problem entirely. Three weeks after that, customer support. Then research. Then recruitment.
+
+So in any given sprint you’re:
+
+Walking into a corner of the business that hasn’t cracked AI yet, and spotting the agentic opportunity in things people don’t even think of as a process
+Sitting alongside the people closest to the work and learning, fast, how they actually operate
+Designing, building and shipping a real thing - not a deck, not a strategy, an artefact someone uses on Monday morning
+Evaluating it properly: did this actually help, by how much, against what
+Helping the team adopt what works - then disappearing to the next domain entirely
+Raising our whole game - arriving with tools, techniques and ways of working we haven’t even thought of yet, and making the sharp, opinionated case for them across the org
+Background - open
+We're open on background. You could be early in your career or you could have run large teams. The non-negotiable is that you're still hands-on yourself - building, not delegating, not strategising from a distance. If "hands-on" has drifted away from your day job, this isn't the role for you.
+
+Wherever you come from, you show up ahead of us on AI - that's the point of you! The other thing your route here must have given you is a way of working: first principles, real collaboration, plans that move as you learn.
+
+You don't need a security background, and you don't need to have followed a conventional route into AI. You could come from product, operations, research, engineering, design, marketing, consulting, or somewhere less obvious. We care more about what you've built, how you think, and how you work with others than about a particular title or career path - and what you've built is the first thing our application process will ask for.
+
+Why this role is different
+Most “AI transformation” jobs are strategy roles at a distance - frameworks, slides, steering committees. This isn’t that. This is the role for the person who actually wants to do the transforming.
+
+PortSwigger is serious about AI, has the budget and the mandate to move fast, and is looking for a small number of people who want to be inside the work. If you’re reading this and thinking finally - we’d like to hear from you.
+
+
+Benefits
+
+Salary
+We pay excellent salaries above the normal market level, determined by individual skills and contribution. For this role we expect to offer starting salaries in the range of £80,000 to £150,000.
+
+You'll also receive share options, an 8% employer pension contribution, life assurance (4× salary), income protection, private medical insurance (Bupa), and 25 days holiday plus public holidays.
+
+Why Join PortSwigger?
+At PortSwigger, we are a team of passionate individuals who believe in creating extraordinary outcomes for our customers and colleagues. Our culture is our superpower—we prioritize trust, autonomy, and continuous learning.
+
+We provide a high-autonomy, high-trust environment where you can drive your own professional and personal development.
+You’ll have the opportunity to work with a best-in-class product and directly impact customers' success.
+We foster a collaborative and inclusive workplace, where ideas and innovation thrive.
+Learn more about what makes PortSwigger unique through our blog,LinkedIn company page,and .Twitter
+Join us and help secure the web—one customer at a time

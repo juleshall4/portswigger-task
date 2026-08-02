@@ -1,4 +1,5 @@
 import type {
+	AnalysisDebugReport,
 	ContractAnalysis,
 	FindingCategory,
 	ReviewProgress,
@@ -15,6 +16,7 @@ interface StoredPdf extends Omit<QueuedPdf, "url"> {
 
 interface StoredAnalysis {
 	analysis: unknown;
+	debugReport?: unknown;
 	key: string;
 }
 
@@ -162,6 +164,14 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 	return { findings: normalized, revision };
 }
 
+function normalizeStoredDebugReport(
+	value: unknown
+): AnalysisDebugReport | null {
+	return value && typeof value === "object"
+		? (value as AnalysisDebugReport)
+		: null;
+}
+
 function normalizeStoredNotes(value: unknown): Record<string, string> {
 	if (!(value && typeof value === "object")) {
 		return {};
@@ -194,17 +204,27 @@ export async function loadStoredAnalysis(documentId: string) {
 		store.get(analysisKey(documentId)) as IDBRequest<StoredAnalysis | undefined>
 	);
 
-	return normalizeStoredAnalysis(record?.analysis);
+	const analysis = normalizeStoredAnalysis(record?.analysis);
+	if (!analysis) {
+		return null;
+	}
+
+	return {
+		analysis,
+		debugReport: normalizeStoredDebugReport(record?.debugReport),
+	};
 }
 
 export async function saveStoredAnalysis(
 	documentId: string,
-	analysis: ContractAnalysis
+	analysis: ContractAnalysis,
+	debugReport: AnalysisDebugReport
 ) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readwrite");
 	transaction.objectStore("analyses").put({
 		analysis,
+		debugReport,
 		key: analysisKey(documentId),
 	} satisfies StoredAnalysis);
 	await transactionComplete(transaction);
