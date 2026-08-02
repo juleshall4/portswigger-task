@@ -1,5 +1,7 @@
 ## Portswigger Task
 
+![Contract review preview](docs/images/preview.png)
+
 An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.
 
 > The tool directs attention. It does not make legal judgements.
