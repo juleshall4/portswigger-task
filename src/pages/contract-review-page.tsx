@@ -66,6 +66,11 @@ export function ContractReviewPage() {
 	const toggleHighlights = useCallback(() => {
 		setHighlightsVisible((visible) => !visible);
 	}, []);
+	const clearSession = useCallback(() => {
+		review.clearSession();
+		queue.clearSession();
+		setExtractedPageState(null);
+	}, [queue.clearSession, review.clearSession]);
 	const handleTextReady = useCallback(
 		(nextPages: ContractPage[]) => {
 			if (selectedPdfId) {
@@ -160,7 +165,11 @@ export function ContractReviewPage() {
 				gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)`,
 			}}
 		>
-			<PdfSidebar processingPdfIds={review.processingIds} queue={queue} />
+			<PdfSidebar
+				onClearSession={clearSession}
+				processingPdfIds={review.processingIds}
+				queue={queue}
+			/>
 			<button
 				aria-label="Resize sidebar"
 				className="absolute inset-y-0 z-40 w-2 -translate-x-1/2 cursor-col-resize touch-none"

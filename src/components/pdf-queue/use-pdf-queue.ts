@@ -7,7 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { loadStoredPdfs, replaceStoredPdfs } from "../../storage/pdf-storage";
+import { clearSessionData } from "../../storage/pdf-storage";
 import {
 	movePdf,
 	type QueuedPdf,
@@ -22,66 +22,9 @@ function getDisplayName(fileName: string) {
 
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
-	const storageWrites = useRef(Promise.resolve());
 	const [pdfs, setPdfs] = useState<QueuedPdf[]>([]);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
-	const [storageError, setStorageError] = useState<string | null>(null);
-	const [storageReady, setStorageReady] = useState(false);
 	const selectedPdf = pdfs.find((pdf) => pdf.id === selectedId) ?? null;
-
-	useEffect(() => {
-		let cancelled = false;
-
-		loadStoredPdfs()
-			.then((storedPdfs) => {
-				if (cancelled) {
-					return;
-				}
-
-				const restoredPdfs = storedPdfs.map((pdf) => {
-					const url = URL.createObjectURL(pdf.file);
-					pdfUrls.current.add(url);
-
-					return { ...pdf, name: getDisplayName(pdf.name), url };
-				});
-
-				setPdfs((current) => {
-					const currentIds = new Set(current.map((pdf) => pdf.id));
-					return [
-						...current,
-						...restoredPdfs.filter((pdf) => !currentIds.has(pdf.id)),
-					];
-				});
-				setSelectedId(
-					(current) =>
-						current ??
-						restoredPdfs.find((pdf) => pdf.status === "active")?.id ??
-						null
-				);
-				setStorageReady(true);
-			})
-			.catch(() => {
-				if (!cancelled) {
-					setStorageError("Local document storage is unavailable.");
-					setStorageReady(true);
-				}
-			});
-
-		return () => {
-			cancelled = true;
-		};
-	}, []);
-
-	useEffect(() => {
-		if (!storageReady) {
-			return;
-		}
-
-		storageWrites.current = storageWrites.current
-			.then(() => replaceStoredPdfs(pdfs))
-			.then(() => setStorageError(null))
-			.catch(() => setStorageError("Document changes could not be saved."));
-	}, [pdfs, storageReady]);
 
 	useEffect(
 		() => () => {
@@ -136,6 +79,15 @@ export function usePdfQueue() {
 	);
 	const renamePdf = useCallback((id: string, nextName: string) => {
 		setPdfs((current) => renamePdfInQueue(current, id, nextName));
+	}, []);
+	const clearSession = useCallback(() => {
+		for (const url of pdfUrls.current) {
+			URL.revokeObjectURL(url);
+		}
+		pdfUrls.current.clear();
+		clearSessionData();
+		setPdfs([]);
+		setSelectedId(null);
 	}, []);
 
 	const handlePdfAction = useCallback(
@@ -212,6 +164,7 @@ export function usePdfQueue() {
 	return {
 		addPdf,
 		allowPdfDrop,
+		clearSession,
 		dropPdf,
 		handlePdfAction,
 		pdfs,
@@ -221,6 +174,5 @@ export function usePdfQueue() {
 		selectPdf,
 		selectPdfById,
 		startPdfDrag,
-		storageError,
 	};
 }

@@ -38,7 +38,8 @@ From the reviewer's point of view, the workflow is intentionally simple:
 3. Click through the findings to navigate between them.
 4. Hover over grey text and clear the de-emphasis when you want to read it.
 5. Add notes to the findings.
-6. Export a notes page for your own review or to hand off to someone else.
+6. Optionally generate Debug Notes when you want to inspect the analysis decisions.
+7. Export a notes page for your own review or to hand off to someone else.
 
 The exact contract wording and format stays visible in the document throughout. The reviewer can still read everything; the interface simply changes what gets attention first.
 
@@ -105,11 +106,15 @@ It is not asked to decide whether a clause is acceptable or suggest changes. Bec
 
 Before showing anything, the app checks that every piece of text received a label, every finding points to real source text, and no duplicate or invented references were added. It keeps summaries short, rebuilds quotations from the original text, and does not show findings that fail these checks. Together, these checks make the output more reliable while keeping the document as the source of truth.
 
+### Debug Notes
+
+Debug Notes are optional and separate from the initial review. They use the stored analysis trace and make a smaller Terra request to explain the existing decisions without rerunning or changing the review.
+
 ## Cost and usage
 
 The two-pass process also helps to control cost. The cheaper [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) handles the broad first read because every chunk needs to be considered. The more expensive [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) is reserved for the smaller set of passages Luna marks as worth looking at, rather than paying for it to reread the whole document.
 
-For this prototype only, completed reviews are cached in the browser, so reopening a document does not call the models again. Document and output limits also cap usage; production would add proper budgets, rate limits, and spend alerts.
+For this prototype only, completed reviews are cached in memory while the browser tab is open, so switching documents does not call the models again. Debug Notes are only generated when requested. Reloading or closing the tab clears the session and requires the documents to be imported again. Document and output limits also cap usage; production would add proper budgets, rate limits, and spend alerts.
 
 At the time of writing, converted roughly to GBP, Luna costs about £0.15 input / £0.89 output per million tokens and Terra about £1.48 / £8.90.
 
@@ -148,7 +153,9 @@ Separately, I would test difficult or misleading documents to make sure the tool
 
 This is a prototype for trusted test documents, not production legal software.
 
-The raw PDF is processed and stored locally in the browser. The model request sends extracted text and segment identifiers rather than the PDF binary itself. The API key is read by the server-side function, and requests use `store: false`.
+The raw PDF, extracted text, findings, and reviewer notes are kept in memory for the active browser tab only. They are not written to IndexedDB, `localStorage`, or permanent browser storage. Clear session, reloading, or closing the tab removes this state, although browser session restoration and memory inspection are not security guarantees.
+
+The model request sends extracted text and segment identifiers rather than the PDF binary itself. The API key is read by the server-side function, and requests use `store: false`. API, hosting, error, and access logs still need separate review.
 
 The model is not given tools, access to other documents, or permission to take external actions.
 
@@ -169,7 +176,7 @@ Before using a system like this in production, I would add:
 
 - Image-only or scanned PDFs will not work because there is no OCR workflow yet.
 - Fixed document-size limits apply, and the model can still miss or over-highlight passages. Findings should be checked against the original document.
-- Browser-local storage is prototype-only, not production document management, access control, or audit history.
+- Session memory is prototype-only, not production document management, access control, or audit history. Reloading the page clears the session.
 
 ## Local setup
 

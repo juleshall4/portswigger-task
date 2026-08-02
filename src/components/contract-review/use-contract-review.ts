@@ -120,6 +120,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		setDebugReport(cachedAnalysis?.debugReport ?? null);
 		setDebugError(null);
 		setError(null);
+		setProcessingIds([]);
 		setStorageError(null);
 		if (pdfId) {
 			setStatus(cachedAnalysis ? "complete" : "extracting");
@@ -240,6 +241,19 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			return null;
 		}
 	}, [analysis, debugContext, debugReport, pdfId]);
+	const clearSession = useCallback(() => {
+		requestId.current += 1;
+		pendingAnalyses.clear();
+		cachedAnalyses.clear();
+		pages.current = [];
+		setAnalysis(null);
+		setDebugContext(null);
+		setDebugReport(null);
+		setDebugError(null);
+		setError(null);
+		setStorageError(null);
+		setStatus("idle");
+	}, []);
 
 	const prepare = useCallback((nextPages: ContractPage[]) => {
 		pages.current = nextPages;
@@ -263,6 +277,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 
 	return {
 		analysis,
+		clearSession,
 		debugContext,
 		debugError,
 		debugReport,
