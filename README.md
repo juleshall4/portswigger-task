@@ -151,7 +151,7 @@ Separately, I would test difficult or misleading documents to make sure the tool
 
 This is a prototype for trusted test documents, not production legal software.
 
-The raw PDF, extracted text, findings, and reviewer notes are kept in memory for the active browser tab only. They are not written to IndexedDB, `localStorage`, or permanent browser storage. Reloading or closing the tab removes this state, although browser session restoration and memory inspection are not security guarantees.
+Uploaded PDFs and queue details are stored in tab-only `sessionStorage` so they survive a refresh. Leaving the demo or closing the tab clears them. Extracted text, findings, and notes stay in memory.
 
 The model request sends extracted text and segment identifiers rather than the PDF binary itself. The API key is read by the server-side function, and requests use `store: false`. API, hosting, error, and access logs still need separate review.
 
@@ -174,7 +174,7 @@ Before using a system like this in production, I would add:
 
 - Image-only or scanned PDFs will not work because there is no OCR workflow yet.
 - Fixed document-size limits apply, and the model can still miss or over-highlight passages. Findings should be checked against the original document.
-- Session memory is prototype-only, not production document management, access control, or audit history. Reloading the page clears the session.
+- Uploaded PDFs survive a refresh but are cleared when leaving the demo or closing the tab. Reviews and notes remain in memory.
 
 ## Local setup
 
