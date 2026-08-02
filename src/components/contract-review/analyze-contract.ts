@@ -77,10 +77,33 @@ const candidateSchema = {
 const adjudicationSchema = {
 	additionalProperties: false,
 	properties: {
+		decisions: {
+			items: {
+				additionalProperties: false,
+				properties: {
+					candidateIds: {
+						items: { type: "string" },
+						minItems: 1,
+						type: "array",
+					},
+					decision: { enum: ["discard", "retain"], type: "string" },
+					reason: { maxLength: 180, minLength: 1, type: "string" },
+				},
+				required: ["candidateIds", "decision", "reason"],
+				type: "object",
+			},
+			maxItems: 2000,
+			type: "array",
+		},
 		findings: {
 			items: {
 				additionalProperties: false,
 				properties: {
+					candidateIds: {
+						items: { type: "string" },
+						minItems: 1,
+						type: "array",
+					},
 					category: { enum: ["look"], type: "string" },
 					segmentIds: {
 						items: { type: "string" },
@@ -90,14 +113,20 @@ const adjudicationSchema = {
 					summary: { maxLength: 300, minLength: 1, type: "string" },
 					title: { maxLength: 160, minLength: 1, type: "string" },
 				},
-				required: ["category", "segmentIds", "summary", "title"],
+				required: [
+					"candidateIds",
+					"category",
+					"segmentIds",
+					"summary",
+					"title",
+				],
 				type: "object",
 			},
 			maxItems: 30,
 			type: "array",
 		},
 	},
-	required: ["findings"],
+	required: ["decisions", "findings"],
 	type: "object",
 } as const;
 
@@ -124,7 +153,13 @@ Review the candidates:
 - discard candidates that are ordinary boilerplate or unsupported by their source text
 - retain anything deal-specific, unusual, uncertain, potentially missing, or not confidently boilerplate
 - use only the supplied candidate segment IDs as evidence
-- return only final look findings; return an empty findings array when none survive
+- return one decisions array plus a findings array
+- decisions must account for every supplied candidate ID exactly once
+- each decision must use candidate IDs, not segment IDs
+- return one decision with discard or retain for each candidate ID
+- return only retained candidates as final findings; return an empty findings array when none survive
+- each finding must include the candidate IDs for the decision it represents
+- each finding's segment IDs must include every segment from its candidate IDs and no other segment IDs
 - never invent segment IDs or findings that are not grounded in the supplied text
 
 For each look finding:
