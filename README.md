@@ -6,6 +6,8 @@ An AI-assisted workflow to direct a legal reviewer's attention to the parts of a
 
 > The tool directs attention. It does not make legal judgements.
 
+Sample contracts are from Stanford's [ContractNLI dataset](https://stanfordnlp.github.io/contract-nli/).
+
 This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
 - text that is likely to be familiar boilerplate
@@ -116,7 +118,7 @@ The two-pass process also helps to control cost. The cheaper [GPT-5.6 Luna](http
 
 At the time of writing, converted roughly to GBP, Luna costs about £0.15 input / £0.89 output per million tokens and Terra about £1.48 / £8.90.
 
-A typical text-based contract costs roughly **£0.02–£0.04** to review — approximately **£2–£4 for 100 PDFs** or **£20–£40 for 1,000 PDFs**. These are estimates and vary with document length.
+A typical text-based contract costs roughly **£0.01 - £0.02** to review — approximately **£10 – £20 for 1,000 PDFs**. These are estimates and vary with document length.
 
 ## Evaluation plan
 

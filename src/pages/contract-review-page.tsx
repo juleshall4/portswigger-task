@@ -4,6 +4,7 @@ import {
 	type PointerEvent,
 	useCallback,
 	useEffect,
+	useRef,
 	useState,
 } from "react";
 import { AnalysisOverlay } from "../components/contract-review/analysis-overlay";
@@ -11,7 +12,10 @@ import { DebugNotesButton } from "../components/contract-review/debug-notes-butt
 import { ExportNotesButton } from "../components/contract-review/export-notes-button";
 import { exportReviewNotes } from "../components/contract-review/export-review-notes";
 import type { ContractPage } from "../components/contract-review/types";
-import { useContractReview } from "../components/contract-review/use-contract-review";
+import {
+	analyzeQueuedPdf,
+	useContractReview,
+} from "../components/contract-review/use-contract-review";
 import { useReviewProgress } from "../components/contract-review/use-review-progress";
 import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
 import {
@@ -34,6 +38,10 @@ export function ContractReviewPage() {
 	const [resizingSidebar, setResizingSidebar] = useState(false);
 	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);
 	const [zoomTarget, setZoomTarget] = useState(1);
+	const [backgroundProcessingIds, setBackgroundProcessingIds] = useState<
+		string[]
+	>([]);
+	const startedAnalysisIds = useRef(new Set<string>());
 	const queue = usePdfQueue();
 	const { selectedPdf } = queue;
 	const review = useContractReview(selectedPdf ?? null);
@@ -54,8 +62,11 @@ export function ContractReviewPage() {
 		review.error,
 		review.debugError,
 	].find((error) => error !== null);
+	const processingPdfIds = [
+		...new Set([...backgroundProcessingIds, ...review.processingIds]),
+	];
 	const processingSelectedPdf = selectedPdf
-		? review.processingIds.includes(selectedPdf.id)
+		? processingPdfIds.includes(selectedPdf.id)
 		: false;
 	const zoomIn = useCallback(() => {
 		setZoomTarget((current) => Math.min(MAX_ZOOM, current + 0.1));
@@ -159,6 +170,31 @@ export function ContractReviewPage() {
 			setExportingNotes(false);
 		}
 	}, [selectedPdfId]);
+	useEffect(() => {
+		const pdfsToAnalyze = queue.pdfs.filter(
+			(pdf) =>
+				pdf.status === "active" &&
+				pdf.id !== selectedPdfId &&
+				!startedAnalysisIds.current.has(pdf.id)
+		);
+		if (!pdfsToAnalyze.length) {
+			return;
+		}
+
+		for (const pdf of pdfsToAnalyze) {
+			startedAnalysisIds.current.add(pdf.id);
+		}
+		const ids = pdfsToAnalyze.map((pdf) => pdf.id);
+		setBackgroundProcessingIds((current) => [...current, ...ids]);
+		Promise.all(
+			pdfsToAnalyze.map(async (pdf) => {
+				await analyzeQueuedPdf(pdf).catch(() => undefined);
+				setBackgroundProcessingIds((current) =>
+					current.filter((id) => id !== pdf.id)
+				);
+			})
+		).catch(() => undefined);
+	}, [queue.pdfs, selectedPdfId]);
 
 	return (
 		<main
@@ -167,7 +203,7 @@ export function ContractReviewPage() {
 				gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)`,
 			}}
 		>
-			<PdfSidebar processingPdfIds={review.processingIds} queue={queue} />
+			<PdfSidebar processingPdfIds={processingPdfIds} queue={queue} />
 			<a
 				className="absolute bottom-4 z-50 inline-flex h-10 -translate-x-1/2 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-[#010409] px-3.5 font-regular text-sm text-white transition hover:bg-white/1 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
 				href="https://github.com/juleshall4/portswigger-task"

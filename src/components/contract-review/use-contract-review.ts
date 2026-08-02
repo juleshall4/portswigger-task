@@ -4,6 +4,7 @@ import {
 	saveStoredAnalysis,
 } from "../../storage/pdf-storage";
 import type { QueuedPdf } from "../pdf-queue/types";
+import { loadCachedPdf } from "../pdf-viewer/pdf-document-cache";
 import {
 	analyzeContract,
 	generateDebugNotes as requestDebugNotes,
@@ -86,6 +87,11 @@ async function getAnalysis(
 			pendingAnalyses.delete(pdf.id);
 		}
 	}
+}
+
+export async function analyzeQueuedPdf(pdf: QueuedPdf) {
+	const { pages } = await loadCachedPdf(pdf);
+	return getAnalysis({ id: pdf.id, name: pdf.name }, pages);
 }
 
 export function useContractReview(pdf: QueuedPdf | null) {

@@ -6,19 +6,36 @@ const repositoryUrl = "https://github.com/juleshall4/portswigger-task";
 
 export function LandingPage() {
 	const [videoAvailable, setVideoAvailable] = useState(true);
+	const [videoControlsVisible, setVideoControlsVisible] = useState(false);
 	const handleVideoError = useCallback(() => setVideoAvailable(false), []);
+	const showVideoControls = useCallback(
+		() => setVideoControlsVisible(true),
+		[]
+	);
+	const hideVideoControls = useCallback(
+		() => setVideoControlsVisible(false),
+		[]
+	);
 
 	return (
 		<main className="min-h-screen bg-surface-secondary text-white/80">
 			<div className="mx-auto grid min-h-screen w-full max-w-6xl items-center px-6 py-10 sm:px-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(24rem,0.9fr)] lg:gap-16 lg:px-14">
 				<section>
-					<div className="aspect-video overflow-hidden rounded-md border border-white/8 bg-surface-primary shadow-xl">
+					<div className="aspect-[43/27] overflow-hidden rounded-md border border-white/8 bg-surface-primary shadow-xl">
 						{videoAvailable ? (
 							<video
 								aria-label="Product demo"
-								className="size-full object-cover"
-								controls
+								autoPlay
+								className="size-full object-contain"
+								controls={videoControlsVisible}
+								loop
+								muted
+								onBlur={hideVideoControls}
 								onError={handleVideoError}
+								onFocus={showVideoControls}
+								onPointerEnter={showVideoControls}
+								onPointerLeave={hideVideoControls}
+								playsInline
 								preload="metadata"
 								src={demoVideoSource}
 							>
@@ -58,7 +75,7 @@ export function LandingPage() {
 							className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-white/10 px-3.5 font-regular text-sm text-white/90 transition hover:bg-white/16 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
 							href="/demo"
 						>
-							Access live demo
+							Try the web demo
 							<RiArrowRightLine aria-hidden="true" className="size-4" />
 						</a>
 						<a
