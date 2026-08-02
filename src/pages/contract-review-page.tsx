@@ -52,6 +52,7 @@ export function ContractReviewPage() {
 		progress.storageError,
 		review.storageError,
 		review.error,
+		review.debugError,
 	].find((error) => error !== null);
 	const processingSelectedPdf = selectedPdf
 		? review.processingIds.includes(selectedPdf.id)
@@ -211,7 +212,9 @@ export function ContractReviewPage() {
 							</button>
 						) : null}
 						<DebugNotesButton
+							context={review.debugContext}
 							documentName={selectedPdf?.name}
+							onGenerate={review.generateDebugReport}
 							report={review.debugReport}
 						/>
 						{selectedPdf ? (

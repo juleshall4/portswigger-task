@@ -93,11 +93,9 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 	const segmentsById = new Map(
 		report.segments.map((segment) => [segment.id, segment])
 	);
-	const stage = report.adjudicationStage;
-	const candidates = stage ? stage.candidates : [];
-	const decisions =
-		stage && Array.isArray(stage.decisions) ? stage.decisions : [];
-	const findings = report.finalAnalysis.findings.filter(
+	const { adjudicationStage: stage, candidates, finalAnalysis } = report;
+	const decisions = stage ? stage.decisions : [];
+	const findings = finalAnalysis.findings.filter(
 		(finding) => finding.category === "look"
 	);
 	const discardedDecisions = decisions.filter(
@@ -124,7 +122,7 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 		"",
 		`- Segments classified by Luna: ${classifiedSegments}/${report.segments.length}`,
 		`- Luna candidate groups: ${candidates.length}`,
-		`- Terra decisions: ${decisions.length}`,
+		`- Terra debug explanations: ${decisions.length}/${report.decisionTargets.length}`,
 		`- Retained findings: ${findings.length}`,
 		`- Discarded candidates: ${discardedDecisions.length}`,
 		`- Boilerplate segments: ${report.segments.filter((segment) => segment.candidateCategory === "ignore").length}`,
@@ -140,16 +138,29 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 		`- Tokens: ${formatUsage(report.candidateStage.usage)}`,
 	];
 
-	if (report.adjudicationStage) {
+	if (report.initialAdjudicationStage) {
 		lines.push(
 			"",
-			"### Terra adjudication",
+			"### Initial Terra adjudication",
 			"",
-			`- Model: ${report.adjudicationStage.model}`,
-			`- Prompt: ${report.adjudicationStage.promptVersion}`,
-			`- Reasoning effort: ${report.adjudicationStage.reasoningEffort}`,
-			`- Duration: ${report.adjudicationStage.durationMs} ms`,
-			`- Tokens: ${formatUsage(report.adjudicationStage.usage)}`
+			`- Model: ${report.initialAdjudicationStage.model}`,
+			`- Prompt: ${report.initialAdjudicationStage.promptVersion}`,
+			`- Reasoning effort: ${report.initialAdjudicationStage.reasoningEffort}`,
+			`- Duration: ${report.initialAdjudicationStage.durationMs} ms`,
+			`- Tokens: ${formatUsage(report.initialAdjudicationStage.usage)}`
+		);
+	}
+
+	if (stage) {
+		lines.push(
+			"",
+			"### On-demand Terra explanation",
+			"",
+			`- Model: ${stage.model}`,
+			`- Prompt: ${stage.promptVersion}`,
+			`- Reasoning effort: ${stage.reasoningEffort}`,
+			`- Duration: ${stage.durationMs} ms`,
+			`- Tokens: ${formatUsage(stage.usage)}`
 		);
 	}
 
@@ -223,7 +234,7 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 		"## Coverage",
 		"",
 		`Luna recorded a classification for ${classifiedSegments} of ${report.segments.length} segments. Every segment is included in the final analysis as either a review finding or boilerplate.`,
-		`Terra returned an explicit decision for ${decisions.length} of ${candidates.length} candidate groups.`
+		`Terra returned an on-demand explanation for ${decisions.length} of ${report.decisionTargets.length} decision targets.`
 	);
 
 	return `${lines.join("\n")}\n`;

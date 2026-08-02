@@ -1,27 +1,25 @@
 # Contract Review
 
-A small AI experiment for helping legal reviewers get through standard contracts faster.
+An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter the most.
 
 > The tool directs attention. It does not make legal judgements.
 
-This is a prototype built for the PortSwigger AI Pioneer application task. I focused on a simple question: can AI reduce the amount of routine contract text a reviewer has to actively read, while keeping the legal judgement with the person who is qualified to make it?
+This is a prototype built for the PortSwigger AI Pioneer application task. I focused on a simple question: can AI help a reviewer know where to look first, so they can work through a contract more efficiently while still reading and judging the document themselves?
 
 ## What it is
 
-This tool uses AI to scan through contract documents and identify two broad types of content:
+This tool uses GPT-5.6 Luna & GPT-5.6 Terra to scan through contract documents and identify two broad types of content:
 
 - text that is likely to be familiar boilerplate
 - text that is likely to be worth reading more closely
 
 The aim is to make the human reviewer more efficient. The tool is not intended to decide whether wording is acceptable, give legal advice, approve a contract, or suggest what someone should agree to.
 
-For example, it might de-emphasise familiar confidentiality wording while highlighting an unusual liability cap, renewal term, or commercial obligation. The highlight is a prompt to look at something, not a conclusion about whether it is good or bad.
-
-The lawyer remains responsible for understanding the contract and making the decision.
+The lawyer should always remain responsible for understanding the contract and making the decision.
 
 ## Why it exists
 
-The problem I focused on was speed.
+The problem I focused on here was speed.
 
 A large amount of contract review time can be spent reading text that is standard, familiar, or unlikely to need much discussion. Even when only a few clauses are unusual, they are buried inside the document and still need to be found.
 

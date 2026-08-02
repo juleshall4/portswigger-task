@@ -4,8 +4,12 @@ import {
 	saveStoredAnalysis,
 } from "../../storage/pdf-storage";
 import type { QueuedPdf } from "../pdf-queue/types";
-import { analyzeContract } from "./analyze-contract";
+import {
+	analyzeContract,
+	generateDebugNotes as requestDebugNotes,
+} from "./analyze-contract";
 import type {
+	AnalysisDebugContext,
 	AnalysisDebugReport,
 	AnalysisStatus,
 	ContractAnalysis,
@@ -14,6 +18,7 @@ import type {
 
 interface AnalysisResult {
 	analysis: ContractAnalysis;
+	debugContext: AnalysisDebugContext | null;
 	debugReport: AnalysisDebugReport | null;
 	storageError: string | null;
 }
@@ -51,15 +56,21 @@ async function getAnalysis(
 					segments: page.segments.map(({ id, text }) => ({ id, text })),
 				})),
 			},
-		}).then(async ({ analysis, debugReport }) => {
-			const result = { analysis, debugReport, storageError: null };
+		}).then(async ({ analysis, debugContext, debugReport }) => {
+			const result = {
+				analysis,
+				debugContext,
+				debugReport,
+				storageError: null,
+			};
 			cachedAnalyses.set(pdf.id, result);
 			try {
-				await saveStoredAnalysis(pdf.id, analysis, debugReport);
+				await saveStoredAnalysis(pdf.id, analysis, debugContext, debugReport);
 				return result;
 			} catch {
 				return {
 					analysis,
+					debugContext,
 					debugReport,
 					storageError: "This review could not be saved locally.",
 				};
@@ -86,9 +97,13 @@ export function useContractReview(pdf: QueuedPdf | null) {
 	const [analysis, setAnalysis] = useState<ContractAnalysis | null>(() =>
 		pdfId ? (cachedAnalyses.get(pdfId)?.analysis ?? null) : null
 	);
+	const [debugContext, setDebugContext] = useState<AnalysisDebugContext | null>(
+		() => (pdfId ? (cachedAnalyses.get(pdfId)?.debugContext ?? null) : null)
+	);
 	const [debugReport, setDebugReport] = useState<AnalysisDebugReport | null>(
 		() => (pdfId ? (cachedAnalyses.get(pdfId)?.debugReport ?? null) : null)
 	);
+	const [debugError, setDebugError] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [processingIds, setProcessingIds] = useState<string[]>([]);
 	const [status, setStatus] = useState<AnalysisStatus>("idle");
@@ -101,7 +116,9 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		pages.current = [];
 		const cachedAnalysis = pdfId ? (cachedAnalyses.get(pdfId) ?? null) : null;
 		setAnalysis(cachedAnalysis?.analysis ?? null);
+		setDebugContext(cachedAnalysis?.debugContext ?? null);
 		setDebugReport(cachedAnalysis?.debugReport ?? null);
+		setDebugError(null);
 		setError(null);
 		setStorageError(null);
 		if (pdfId) {
@@ -123,6 +140,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 					if (nextAnalysis) {
 						cachedAnalyses.set(pdfId, nextAnalysis);
 						setAnalysis(nextAnalysis.analysis);
+						setDebugContext(nextAnalysis.debugContext);
 						setDebugReport(nextAnalysis.debugReport);
 						setStatus("complete");
 					} else if (pages.current.length) {
@@ -147,7 +165,9 @@ export function useContractReview(pdf: QueuedPdf | null) {
 			requestId.current += 1;
 			const currentRequest = requestId.current;
 			setAnalysis(null);
+			setDebugContext(null);
 			setDebugReport(null);
+			setDebugError(null);
 			setError(null);
 			setStatus("analyzing");
 			setProcessingIds((current) =>
@@ -162,6 +182,7 @@ export function useContractReview(pdf: QueuedPdf | null) {
 
 				if (requestId.current === currentRequest) {
 					setAnalysis(result.analysis);
+					setDebugContext(result.debugContext);
 					setDebugReport(result.debugReport);
 					setStorageError(result.storageError);
 					setStatus("complete");
@@ -179,6 +200,46 @@ export function useContractReview(pdf: QueuedPdf | null) {
 		},
 		[pdfId, pdfName]
 	);
+	const generateDebugReport = useCallback(async () => {
+		const cachedAnalysis = pdfId ? cachedAnalyses.get(pdfId) : null;
+		const context = debugContext ?? cachedAnalysis?.debugContext ?? null;
+		const currentAnalysis = analysis ?? cachedAnalysis?.analysis ?? null;
+		const existingReport = debugReport ?? cachedAnalysis?.debugReport ?? null;
+		if (existingReport) {
+			return existingReport;
+		}
+		if (!(pdfId && context && currentAnalysis)) {
+			return null;
+		}
+
+		setDebugError(null);
+		try {
+			const { debugReport: nextReport } = await requestDebugNotes({
+				data: context,
+			});
+			const nextResult = {
+				analysis: currentAnalysis,
+				debugContext: context,
+				debugReport: nextReport,
+				storageError: cachedAnalysis?.storageError ?? null,
+			};
+			cachedAnalyses.set(pdfId, nextResult);
+			setDebugReport(nextReport);
+			try {
+				await saveStoredAnalysis(pdfId, currentAnalysis, context, nextReport);
+			} catch {
+				setDebugError(
+					"Debug notes were generated but could not be saved locally."
+				);
+			}
+			return nextReport;
+		} catch (reason) {
+			setDebugError(
+				reason instanceof Error ? reason.message : "Debug notes failed."
+			);
+			return null;
+		}
+	}, [analysis, debugContext, debugReport, pdfId]);
 
 	const prepare = useCallback((nextPages: ContractPage[]) => {
 		pages.current = nextPages;
@@ -202,9 +263,12 @@ export function useContractReview(pdf: QueuedPdf | null) {
 
 	return {
 		analysis,
+		debugContext,
+		debugError,
 		debugReport,
 		error,
 		failExtraction,
+		generateDebugReport,
 		prepare,
 		processingIds,
 		status,

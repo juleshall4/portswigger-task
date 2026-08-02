@@ -1,4 +1,5 @@
 import type {
+	AnalysisDebugContext,
 	AnalysisDebugReport,
 	ContractAnalysis,
 	FindingCategory,
@@ -8,7 +9,7 @@ import type { QueuedPdf } from "../components/pdf-queue/types";
 
 const DATABASE_NAME = "portswigger-contract-review";
 const DATABASE_VERSION = 3;
-const ANALYSIS_VERSION = "gpt-5.6-luna-medium-v6";
+const ANALYSIS_VERSION = "gpt-5.6-luna-terra-debug-v7";
 
 interface StoredPdf extends Omit<QueuedPdf, "url"> {
 	position: number;
@@ -16,6 +17,7 @@ interface StoredPdf extends Omit<QueuedPdf, "url"> {
 
 interface StoredAnalysis {
 	analysis: unknown;
+	debugContext?: unknown;
 	debugReport?: unknown;
 	key: string;
 }
@@ -172,6 +174,14 @@ function normalizeStoredDebugReport(
 		: null;
 }
 
+function normalizeStoredDebugContext(
+	value: unknown
+): AnalysisDebugContext | null {
+	return value && typeof value === "object"
+		? (value as AnalysisDebugContext)
+		: null;
+}
+
 function normalizeStoredNotes(value: unknown): Record<string, string> {
 	if (!(value && typeof value === "object")) {
 		return {};
@@ -211,6 +221,7 @@ export async function loadStoredAnalysis(documentId: string) {
 
 	return {
 		analysis,
+		debugContext: normalizeStoredDebugContext(record?.debugContext),
 		debugReport: normalizeStoredDebugReport(record?.debugReport),
 	};
 }
@@ -218,12 +229,14 @@ export async function loadStoredAnalysis(documentId: string) {
 export async function saveStoredAnalysis(
 	documentId: string,
 	analysis: ContractAnalysis,
-	debugReport: AnalysisDebugReport
+	debugContext: AnalysisDebugContext,
+	debugReport: AnalysisDebugReport | null
 ) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readwrite");
 	transaction.objectStore("analyses").put({
 		analysis,
+		debugContext,
 		debugReport,
 		key: analysisKey(documentId),
 	} satisfies StoredAnalysis);

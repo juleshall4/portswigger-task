@@ -72,18 +72,6 @@ assert.throws(() =>
 
 const analysis = normalizeFinalAnalysis(
 	{
-		decisions: [
-			{
-				candidateIds: ["candidate-1"],
-				decision: "retain",
-				reason: "The segment states a specific contractual term.",
-			},
-			{
-				candidateIds: ["candidate-2"],
-				decision: "discard",
-				reason: "The segment is ordinary boilerplate.",
-			},
-		],
 		findings: [
 			{
 				candidateIds: ["candidate-1"],

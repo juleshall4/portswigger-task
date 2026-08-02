@@ -76,6 +76,12 @@ export interface AnalysisDebugDecision {
 	reason: string;
 }
 
+export interface AnalysisDebugDecisionTarget {
+	candidateIds: string[];
+	decision: "discard" | "retain";
+	findingId: string | null;
+}
+
 export interface AnalysisDebugSegment {
 	candidateCategory: FindingCategory;
 	candidateId: string | null;
@@ -97,7 +103,32 @@ export interface AnalysisDebugChunk {
 	usage: AnalysisDebugUsage;
 }
 
-export interface AnalysisDebugReport {
+export interface AnalysisDebugStage {
+	durationMs: number;
+	model: string;
+	promptVersion: string;
+	reasoningEffort: "low" | "medium";
+	requestId: string | null;
+	usage: AnalysisDebugUsage;
+}
+
+export interface AnalysisDebugContext {
+	analysisRevision: string;
+	candidateStage: AnalysisDebugStage & {
+		chunks: AnalysisDebugChunk[];
+	};
+	candidates: AnalysisDebugCandidate[];
+	decisionTargets: AnalysisDebugDecisionTarget[];
+	documentName: string;
+	durationMs: number;
+	finalAnalysis: ContractAnalysis;
+	generatedAt: string;
+	initialAdjudicationStage: AnalysisDebugStage | null;
+	segments: AnalysisDebugSegment[];
+	version: 2;
+}
+
+export interface AnalysisDebugReport extends AnalysisDebugContext {
 	adjudicationStage: {
 		candidates: AnalysisDebugCandidate[];
 		decisions: AnalysisDebugDecision[];
@@ -109,21 +140,6 @@ export interface AnalysisDebugReport {
 		requestId: string | null;
 		usage: AnalysisDebugUsage;
 	} | null;
-	analysisRevision: string;
-	candidateStage: {
-		chunks: AnalysisDebugChunk[];
-		durationMs: number;
-		model: string;
-		promptVersion: string;
-		reasoningEffort: "low" | "medium";
-		usage: AnalysisDebugUsage;
-	};
-	documentName: string;
-	durationMs: number;
-	finalAnalysis: ContractAnalysis;
-	generatedAt: string;
-	segments: AnalysisDebugSegment[];
-	version: 1;
 }
 
 export interface ReviewProgress {
