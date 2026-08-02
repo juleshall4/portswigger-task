@@ -27,7 +27,7 @@ export function DebugNotesButton({
 		try {
 			const nextReport = report ?? (await onGenerate());
 			if (nextReport) {
-				exportDebugNotes(documentName, nextReport);
+				await exportDebugNotes(documentName, nextReport);
 			}
 		} finally {
 			setGenerating(false);

@@ -52,23 +52,31 @@ test("review notes export", async () => {
 			finding("later", "look", ["p2-s1"]),
 			finding("first", "look", ["p1-s1"]),
 		],
-		pages
+		pages,
+		{ first: "Confirm this with the commercial team." }
 	);
 	assert.deepEqual(
-		entries.map(({ number, pageLabel, title }) => ({
+		entries.map(({ note, number, pageLabel, title }) => ({
+			note,
 			number,
 			pageLabel,
 			title,
 		})),
 		[
-			{ number: 1, pageLabel: "Page 1", title: "Title for first" },
-			{ number: 2, pageLabel: "Page 2", title: "Title for later" },
+			{
+				note: "Confirm this with the commercial team.",
+				number: 1,
+				pageLabel: "Page 1",
+				title: "Title for first",
+			},
+			{ note: "", number: 2, pageLabel: "Page 2", title: "Title for later" },
 		]
 	);
 
 	const output = await createReviewNotesPdf({
 		documentName: "Sample Contract.pdf",
 		findings: [finding("first", "look", ["p1-s1"])],
+		notes: { first: "Confirm this with the commercial team." },
 		pages,
 	});
 	assert.equal(output.fileName, "sample-contract-ai-review-notes.pdf");

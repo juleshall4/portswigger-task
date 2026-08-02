@@ -1,3 +1,4 @@
+import { createMarkdownPdf } from "./markdown-pdf";
 import type {
 	AnalysisDebugCandidate,
 	AnalysisDebugReport,
@@ -86,7 +87,7 @@ function getSafeFileName(documentName: string) {
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "");
-	return `${safeName || "contract"}-debug-notes.md`;
+	return `${safeName || "contract"}-debug-notes.pdf`;
 }
 
 function createMarkdown(documentName: string, report: AnalysisDebugReport) {
@@ -112,8 +113,11 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 		"# Debug Notes",
 		"",
 		`**Document:** ${cleanText(documentName)}`,
+		"",
 		`**Generated:** ${report.generatedAt}`,
+		"",
 		`**Run duration:** ${report.durationMs} ms`,
+		"",
 		`**Analysis revision:** ${report.analysisRevision}`,
 		"",
 		"This report records the observable review decisions returned by the models. It is an evidence trace, not hidden chain-of-thought.",
@@ -192,6 +196,7 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 				: ["- No candidate details recorded."]),
 			"",
 			`**Terra decision:** ${decision ? "Retained" : "Retained finding"}`,
+			"",
 			`**Terra rationale:** ${decision?.reason ?? "No Terra rationale recorded."}`
 		);
 	}
@@ -224,6 +229,7 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 					: ["- No candidate details recorded."]),
 				"",
 				"**Terra decision:** Discarded",
+				"",
 				`**Terra rationale:** ${decision.reason}`,
 				""
 			);
@@ -240,17 +246,28 @@ function createMarkdown(documentName: string, report: AnalysisDebugReport) {
 	return `${lines.join("\n")}\n`;
 }
 
-export function exportDebugNotes(
+export async function createDebugNotesPdf(
 	documentName: string,
 	report: AnalysisDebugReport
 ) {
-	const blob = new Blob([createMarkdown(documentName, report)], {
-		type: "text/markdown;charset=utf-8",
+	return {
+		bytes: await createMarkdownPdf(createMarkdown(documentName, report)),
+		fileName: getSafeFileName(documentName),
+	};
+}
+
+export async function exportDebugNotes(
+	documentName: string,
+	report: AnalysisDebugReport
+) {
+	const { bytes, fileName } = await createDebugNotesPdf(documentName, report);
+	const blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
+		type: "application/pdf",
 	});
 	const url = URL.createObjectURL(blob);
 	const link = globalThis.document.createElement("a");
 	link.href = url;
-	link.download = getSafeFileName(documentName);
+	link.download = fileName;
 	globalThis.document.body.append(link);
 	link.click();
 	link.remove();

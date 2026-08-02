@@ -8,6 +8,14 @@ import {
 	useState,
 } from "react";
 import {
+	clearStoredPdfQueue,
+	loadStoredPdfQueue,
+	restoreStoredPdfs,
+	saveStoredPdfQueue,
+	serializePdfQueue,
+	shouldRestoreStoredPdfQueue,
+} from "../../storage/pdf-queue-storage";
+import {
 	movePdf,
 	type QueuedPdf,
 	renamePdf as renamePdfInQueue,
@@ -15,21 +23,111 @@ import {
 
 const pdfExtensionPattern = /\.pdf$/i;
 
+function revokePdfUrls(urls: Iterable<string>) {
+	for (const url of urls) {
+		URL.revokeObjectURL(url);
+	}
+}
+
 function getDisplayName(fileName: string) {
 	return fileName.replace(pdfExtensionPattern, "");
 }
 
 export function usePdfQueue() {
 	const pdfUrls = useRef(new Set<string>());
+	const persistenceVersion = useRef(0);
 	const [pdfs, setPdfs] = useState<QueuedPdf[]>([]);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const [hydrated, setHydrated] = useState(false);
 	const selectedPdf = pdfs.find((pdf) => pdf.id === selectedId) ?? null;
+
+	const clearQueue = useCallback(() => {
+		persistenceVersion.current += 1;
+		revokePdfUrls(pdfUrls.current);
+		pdfUrls.current.clear();
+		clearStoredPdfQueue();
+		setPdfs([]);
+		setSelectedId(null);
+	}, []);
+
+	useEffect(() => {
+		let cancelled = false;
+		const navigation = globalThis.performance.getEntriesByType(
+			"navigation"
+		)[0] as PerformanceNavigationTiming | undefined;
+
+		if (!shouldRestoreStoredPdfQueue(navigation?.type)) {
+			clearQueue();
+			setHydrated(true);
+			return;
+		}
+
+		const storedQueue = loadStoredPdfQueue();
+		if (!storedQueue) {
+			setHydrated(true);
+			return;
+		}
+
+		const restoreQueue = async () => {
+			try {
+				const restoredPdfs = await restoreStoredPdfs(storedQueue.pdfs);
+				if (cancelled) {
+					revokePdfUrls(restoredPdfs.map((pdf) => pdf.url));
+					return;
+				}
+				for (const pdf of restoredPdfs) {
+					pdfUrls.current.add(pdf.url);
+				}
+				setPdfs(restoredPdfs);
+				setSelectedId(
+					storedQueue.selectedId &&
+						restoredPdfs.some((pdf) => pdf.id === storedQueue.selectedId)
+						? storedQueue.selectedId
+						: null
+				);
+			} catch {
+				clearStoredPdfQueue();
+			} finally {
+				if (!cancelled) {
+					setHydrated(true);
+				}
+			}
+		};
+
+		restoreQueue().catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, [clearQueue]);
+
+	useEffect(() => {
+		if (!hydrated) {
+			return;
+		}
+		const version = persistenceVersion.current + 1;
+		persistenceVersion.current = version;
+		serializePdfQueue(pdfs, selectedId)
+			.then((queue) => {
+				if (version === persistenceVersion.current) {
+					saveStoredPdfQueue(queue);
+				}
+			})
+			.catch(() => undefined);
+	}, [hydrated, pdfs, selectedId]);
+
+	useEffect(() => {
+		const handlePageShow = (event: PageTransitionEvent) => {
+			if (event.persisted) {
+				clearQueue();
+			}
+		};
+		globalThis.addEventListener("pageshow", handlePageShow);
+		return () => globalThis.removeEventListener("pageshow", handlePageShow);
+	}, [clearQueue]);
 
 	useEffect(
 		() => () => {
-			for (const url of pdfUrls.current) {
-				URL.revokeObjectURL(url);
-			}
+			revokePdfUrls(pdfUrls.current);
 		},
 		[]
 	);

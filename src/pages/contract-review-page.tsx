@@ -94,6 +94,7 @@ export function ContractReviewPage() {
 			await exportReviewNotes({
 				documentName: selectedPdf.name,
 				findings: progress.findings,
+				notes: progress.notes,
 				pages: extractedPages,
 			});
 		} catch {
@@ -101,7 +102,13 @@ export function ContractReviewPage() {
 		} finally {
 			setExportingNotes(false);
 		}
-	}, [extractedPages, progress.findings, review.status, selectedPdf]);
+	}, [
+		extractedPages,
+		progress.findings,
+		progress.notes,
+		review.status,
+		selectedPdf,
+	]);
 	const startSidebarResize = useCallback(
 		(event: PointerEvent<HTMLButtonElement>) => {
 			event.preventDefault();
