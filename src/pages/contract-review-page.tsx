@@ -7,6 +7,7 @@ import {
 	useState,
 } from "react";
 import { AnalysisOverlay } from "../components/contract-review/analysis-overlay";
+import { DebugNotesButton } from "../components/contract-review/debug-notes-button";
 import { ExportNotesButton } from "../components/contract-review/export-notes-button";
 import { exportReviewNotes } from "../components/contract-review/export-review-notes";
 import type { ContractPage } from "../components/contract-review/types";
@@ -209,6 +210,10 @@ export function ContractReviewPage() {
 								<RiMarkPenFill aria-hidden="true" className="size-4" />
 							</button>
 						) : null}
+						<DebugNotesButton
+							documentName={selectedPdf?.name}
+							report={review.debugReport}
+						/>
 						{selectedPdf ? (
 							<ExportNotesButton
 								enabled={Boolean(

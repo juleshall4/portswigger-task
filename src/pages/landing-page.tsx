@@ -47,12 +47,11 @@ export function LandingPage() {
 
 				<section className="max-w-2xl">
 					<h1 className="max-w-md font-regular text-2xl text-white/90 leading-tight tracking-tight sm:text-3xl">
-						A small experiment in making contract review easier.
+						A small experiment in making document reviews faster.
 					</h1>
-					<p className="mt-3 max-w-sm font-light text-sm text-white/70 leading-5">
-						A prototype exploring how AI could help legal teams get to the
-						unusual clauses faster while leaving the important decisions with a
-						person.
+					<p className="mt-3 max-w-md font-light text-sm text-white/70 leading-5">
+						An AI powered workflow to help legal teams identify unusual clauses
+						faster, while keeping key decisions human-led.
 					</p>
 					<div className="mt-6 flex flex-wrap items-center gap-2">
 						<a
@@ -63,7 +62,7 @@ export function LandingPage() {
 							<RiArrowRightLine aria-hidden="true" className="size-4" />
 						</a>
 						<a
-							className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-[#010409] px-3.5 font-regular text-sm text-white transition hover:border-white/35 hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+							className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-[#010409] px-3.5 font-regular text-sm text-white transition hover:bg-white/1 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
 							href={repositoryUrl}
 							rel="noreferrer"
 							target="_blank"

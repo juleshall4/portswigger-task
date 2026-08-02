@@ -21,6 +21,7 @@ To help us get to know you better - your thinking, creativity, how you bring ide
 
 ## Rules
 
+- When prompted to, look at 'job-description.txt' & 'task-brief.txt' for context behind this project
 - For any file search or grep in the current git-indexed directory, use fff tools.
 - Prefer the simplest clean implementation that can be extended later.
 - Keep each component in its own clean, segregated file
