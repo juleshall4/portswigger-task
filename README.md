@@ -1,5 +1,3 @@
-# Contract Review
-
 An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter the most.
 
 > The tool directs attention. It does not make legal judgements.
