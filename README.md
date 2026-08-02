@@ -2,36 +2,36 @@ An AI-assisted way to direct a legal reviewer's attention to the parts of a cont
 
 > The tool directs attention. It does not make legal judgements.
 
-This is a prototype built for the PortSwigger AI Pioneer application task. I focused on a simple question: can AI help a reviewer know where to look first, so they can work through a contract more efficiently while still reading and judging the document themselves?
+This is a prototype built for the PortSwigger AI Pioneer application task.
 
 ## What it is
 
-This tool uses GPT-5.6 Luna & GPT-5.6 Terra to scan through contract documents and identify two broad types of content:
+This tool uses [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
 - text that is likely to be familiar boilerplate
 - text that is likely to be worth reading more closely
 
-The aim is to make the human reviewer more efficient. The tool is not intended to decide whether wording is acceptable, give legal advice, approve a contract, or suggest what someone should agree to.
+Rather than asking the AI to decide what a clause means, the tool identifies likely routine passages and surfaces passages that are less obviously routine. The original document stays in view, and the reviewer remains responsible for deciding what matters.
+
+The tool is not intended to decide whether wording is acceptable, give legal advice, approve a contract, or suggest what someone should agree to.
 
 The lawyer should always remain responsible for understanding the contract and making the decision.
 
 ## Why it exists
 
-The problem I focused on here was speed.
+The brief put the problem well:
 
-A large amount of contract review time can be spent reading text that is standard, familiar, or unlikely to need much discussion. Even when only a few clauses are unusual, they are buried inside the document and still need to be found.
+> Like a lot of companies, our small in-house legal team gets a steady stream of low-stakes, fairly standard commercial contracts to review - mutual NDAs, small customer order forms, that kind of thing. Most are 80% boilerplate.
 
-This prototype explores whether AI can reduce that initial reading burden by directing attention towards the parts of a document that are less obviously routine.
+That felt like the first actionable and most immediate opportunity. This is not about reducing the amount of information a reviewer reads. It is about directing their attention towards the parts of a document most likely to need a closer look, so they can spend their time more efficiently.
 
 I deliberately did not make questions, answers, or suggested amendments the main focus of this version. That work could be useful, but it is often context-specific. A good answer might depend on the email thread, the commercial deal, the customer relationship, internal policy, or the company's preferred position.
 
-Without that context, an AI-generated answer or redline can look confident while missing the point. For this prototype, I wanted to focus on a narrower and safer question:
-
-> Can AI help a legal reviewer find the important parts of a document faster, without taking the judgement away from them?
+Without that context, an AI-generated answer or redline can look confident while missing the point. For this version, I wanted to keep the scope narrower and safer: help the reviewer find the likely important parts of a document while keeping the judgement with them.
 
 ## How the workflow works
 
-The workflow is:
+The workflow is intentionally simple:
 
 1. Upload one or more PDF documents.
 2. Extract the text from each page in the browser.
@@ -43,7 +43,7 @@ The workflow is:
 8. Show the findings as highlights in the PDF viewer.
 9. Let the reviewer add notes and export the review notes.
 
-The exact contract wording stays visible in the document. The AI output is there to help the reviewer decide where to spend time.
+The exact contract wording stays visible in the document. The AI output helps the reviewer decide where to start.
 
 ## Architecture and model pipeline
 
@@ -66,7 +66,7 @@ flowchart LR
 
 ### First pass
 
-The first pass uses `gpt-5.6-luna`.
+The first pass uses [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) (`gpt-5.6-luna`).
 
 Its job is deliberately limited. It classifies every supplied text segment exactly once:
 
@@ -79,7 +79,7 @@ Longer documents are split into chunks, and those chunks can be analysed in para
 
 ### Second pass
 
-The second pass uses `gpt-5.6-terra`.
+The second pass uses [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) (`gpt-5.6-terra`).
 
 It only receives the candidates from the first pass, together with their source text. Its job is to:
 
