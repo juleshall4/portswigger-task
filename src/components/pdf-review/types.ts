@@ -1,5 +1,12 @@
 export type FindingCategory = "ignore" | "look";
 
+const segmentIdPattern = /^p(\d+)-s(\d+)$/;
+
+export function getSegmentPosition(id: string) {
+	const match = segmentIdPattern.exec(id);
+	return match ? ([Number(match[1]), Number(match[2])] as const) : null;
+}
+
 export interface TextSegment {
 	id: string;
 	page: number;
@@ -33,7 +40,6 @@ export interface ContractAnalysis {
 
 export interface ReviewProgress {
 	notes: Record<string, string>;
-	reviewedIds: string[];
 	revision: string;
 }
 

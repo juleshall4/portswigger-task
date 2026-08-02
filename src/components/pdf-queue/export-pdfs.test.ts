@@ -4,8 +4,6 @@ import { createPdfZip } from "./export-pdfs";
 import type { QueuedPdf } from "./types";
 
 const pdf = (id: string, name: string, content: string): QueuedPdf => ({
-	addedOn: "31 Jul",
-	contentHash: id,
 	file: new Blob([content]),
 	id,
 	name,

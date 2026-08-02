@@ -4,7 +4,6 @@ import {
 	saveStoredAnalysis,
 } from "../../storage/pdf-storage";
 import type { QueuedPdf } from "../pdf-queue/types";
-import { loadCachedPdf } from "../pdf-viewer/pdf-document-cache";
 import { analyzeContract } from "./analyze-contract";
 import type { AnalysisStatus, ContractAnalysis, ContractPage } from "./types";
 
@@ -69,10 +68,7 @@ async function getAnalysis(
 	}
 }
 
-export function useContractReview(
-	pdf: QueuedPdf | null,
-	prefetchPdfs: QueuedPdf[] = []
-) {
+export function useContractReview(pdf: QueuedPdf | null) {
 	const pdfId = pdf?.id;
 	const pdfName = pdf?.name;
 	const cacheReady = useRef(false);
@@ -125,29 +121,6 @@ export function useContractReview(
 				});
 		}
 	}, [pdfId]);
-	useEffect(() => {
-		let cancelled = false;
-		const preloadPromise = Promise.all(
-			prefetchPdfs
-				.filter(
-					(candidate) => candidate.id !== pdfId && candidate.status === "active"
-				)
-				.map(async (candidate) => {
-					if (cancelled) {
-						return;
-					}
-					const cached = await loadCachedPdf(candidate).catch(() => null);
-					if (cached) {
-						await getAnalysis(candidate, cached.pages).catch(() => null);
-					}
-				})
-		);
-		preloadPromise.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	}, [pdfId, prefetchPdfs]);
-
 	const run = useCallback(
 		async (nextPages: ContractPage[]) => {
 			if (!(pdfId && pdfName)) {

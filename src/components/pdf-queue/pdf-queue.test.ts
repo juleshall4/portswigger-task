@@ -3,8 +3,6 @@ import { movePdf, renamePdf } from "./types";
 
 const pdfs = [
 	{
-		addedOn: "31 Jul",
-		contentHash: "one",
 		file: new Blob(),
 		id: "one",
 		name: "One.pdf",
@@ -13,8 +11,6 @@ const pdfs = [
 		url: "one",
 	},
 	{
-		addedOn: "31 Jul",
-		contentHash: "two",
 		file: new Blob(),
 		id: "two",
 		name: "Two.pdf",

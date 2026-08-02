@@ -58,16 +58,6 @@ function transactionComplete(transaction: IDBTransaction) {
 	});
 }
 
-export async function hashPdf(file: Blob) {
-	const digest = await crypto.subtle.digest(
-		"SHA-256",
-		await file.arrayBuffer()
-	);
-	return Array.from(new Uint8Array(digest), (byte) =>
-		byte.toString(16).padStart(2, "0")
-	).join("");
-}
-
 export async function loadStoredPdfs() {
 	const database = await openDatabase();
 	const transaction = database.transaction("pdfs", "readonly");
@@ -231,20 +221,16 @@ export async function loadReviewProgress(documentId: string) {
 	}
 
 	const progress = value as {
-		completedIds?: unknown;
 		notes?: unknown;
-		reviewedIds?: unknown;
 		revision?: unknown;
 	};
-	const ids = progress.completedIds ?? progress.reviewedIds;
-	if (!(typeof progress.revision === "string" && Array.isArray(ids))) {
+	if (typeof progress.revision !== "string") {
 		return null;
 	}
 	const notes = normalizeStoredNotes(progress.notes);
 
 	return {
 		notes,
-		reviewedIds: ids.filter((id): id is string => typeof id === "string"),
 		revision: progress.revision,
 	};
 }

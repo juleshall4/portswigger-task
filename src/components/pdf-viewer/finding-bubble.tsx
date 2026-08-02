@@ -7,7 +7,11 @@ import {
 	useCallback,
 	useState,
 } from "react";
-import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import {
+	type ContractFinding,
+	getSegmentPosition,
+	type TextSegment,
+} from "../pdf-review/types";
 import { FindingNoteEditor } from "./finding-note-editor";
 
 export interface FindingHighlight {
@@ -39,17 +43,14 @@ const bubblePanelPositions: Record<
 	},
 };
 
-const segmentIdPattern = /^p(\d+)-s(\d+)$/;
-
 function compareSegmentIds(left: string, right: string) {
-	const leftMatch = segmentIdPattern.exec(left);
-	const rightMatch = segmentIdPattern.exec(right);
-	if (!(leftMatch && rightMatch)) {
+	const leftPosition = getSegmentPosition(left);
+	const rightPosition = getSegmentPosition(right);
+	if (!(leftPosition && rightPosition)) {
 		return 0;
 	}
 	return (
-		Number(leftMatch[1]) - Number(rightMatch[1]) ||
-		Number(leftMatch[2]) - Number(rightMatch[2])
+		leftPosition[0] - rightPosition[0] || leftPosition[1] - rightPosition[1]
 	);
 }
 
