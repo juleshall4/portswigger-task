@@ -7,7 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import type { ContractFinding, TextSegment } from "../contract-review/types";
 import {
 	FindingBubble,
 	type FindingBubblePlacement,
@@ -208,12 +208,12 @@ interface PdfPageProps {
 	expandedFindingId: string | null;
 	findingNumbers: ReadonlyMap<string, number>;
 	findings: ContractFinding[];
-	ignoreHighlightsHidden: boolean;
+	notes: Readonly<Record<string, string>>;
 	onCollapseFinding: (findingId: string) => void;
 	onExpandFinding: (findingId: string) => void;
-	onIgnoreHoverChange: (hidden: boolean) => void;
 	onNextFinding: (findingId: string) => void;
 	onPageReady: (pageNumber: number) => void;
+	onSaveNote: (findingId: string, note: string) => void;
 	onSelectFinding: (findingId: string, target?: HTMLElement) => void;
 	pageNumber: number;
 	segments: TextSegment[];
@@ -226,12 +226,12 @@ export function PdfPage({
 	expandedFindingId,
 	findingNumbers,
 	findings,
-	ignoreHighlightsHidden,
+	notes,
 	onCollapseFinding,
 	onExpandFinding,
-	onIgnoreHoverChange,
 	onNextFinding,
 	onPageReady,
+	onSaveNote,
 	onSelectFinding,
 	pageNumber,
 	segments,
@@ -285,14 +285,6 @@ export function PdfPage({
 		findingNumbers
 	).filter(({ finding, segments: findingSegments }) =>
 		isBubbleAnchor(finding, findingSegments)
-	);
-	const enterIgnore = useCallback(
-		() => onIgnoreHoverChange(true),
-		[onIgnoreHoverChange]
-	);
-	const leaveIgnore = useCallback(
-		() => onIgnoreHoverChange(false),
-		[onIgnoreHoverChange]
 	);
 	const preventSelection = useCallback(
 		(event: MouseEvent<HTMLSpanElement>) => event.preventDefault(),
@@ -395,11 +387,9 @@ export function PdfPage({
 											return (
 												<span
 													aria-hidden="true"
-													className={`pointer-events-auto absolute rounded-sm ring-1 transition-opacity duration-150 ${ignoreHighlightsHidden ? "opacity-0" : "opacity-100 group-hover/highlight:opacity-0"} ${highlightClass.ignore}`}
+													className={`pointer-events-auto absolute rounded-sm opacity-100 ring-1 transition-opacity duration-150 group-hover/highlight:opacity-0 ${highlightClass.ignore}`}
 													key={segment.id}
 													onMouseDown={preventSelection}
-													onMouseEnter={enterIgnore}
-													onMouseLeave={leaveIgnore}
 													style={style}
 												/>
 											);
@@ -468,9 +458,11 @@ export function PdfPage({
 											findingCount={findingNumbers.size}
 											findingIndex={findingIndex}
 											key={finding.id}
+											note={notes[finding.id] ?? ""}
 											onCollapse={onCollapseFinding}
 											onNext={onNextFinding}
 											onOpen={onExpandFinding}
+											onSaveNote={onSaveNote}
 											onSelect={onSelectFinding}
 											open={expandedFindingId === finding.id}
 											placement={placement}

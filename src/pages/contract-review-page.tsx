@@ -6,20 +6,22 @@ import {
 	useEffect,
 	useState,
 } from "react";
+import { AnalysisOverlay } from "../components/contract-review/analysis-overlay";
+import { DebugNotesButton } from "../components/contract-review/debug-notes-button";
+import { ExportNotesButton } from "../components/contract-review/export-notes-button";
+import { exportReviewNotes } from "../components/contract-review/export-review-notes";
+import type { ContractPage } from "../components/contract-review/types";
+import { useContractReview } from "../components/contract-review/use-contract-review";
+import { useReviewProgress } from "../components/contract-review/use-review-progress";
 import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
 import {
 	getSidebarWidth,
 	MIN_SIDEBAR_WIDTH,
 } from "../components/pdf-queue/sidebar-width";
 import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
-import { AnalysisOverlay } from "../components/pdf-review/analysis-overlay";
-import { ExportNotesButton } from "../components/pdf-review/export-notes-button";
-import { exportReviewNotes } from "../components/pdf-review/export-review-notes";
-import type { ContractPage } from "../components/pdf-review/types";
-import { useContractReview } from "../components/pdf-review/use-contract-review";
-import { useReviewProgress } from "../components/pdf-review/use-review-progress";
 import { EditablePdfTitle } from "../components/pdf-viewer/editable-pdf-title";
 import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
+import { MAX_ZOOM, MIN_ZOOM } from "../components/pdf-viewer/zoom";
 import { ZoomControls } from "../components/pdf-viewer/zoom-controls";
 
 interface ExtractedPageState {
@@ -27,13 +29,13 @@ interface ExtractedPageState {
 	pdfId: string;
 }
 
-export function PdfReviewApp() {
+export function ContractReviewPage() {
 	const [highlightsVisible, setHighlightsVisible] = useState(true);
 	const [resizingSidebar, setResizingSidebar] = useState(false);
 	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);
 	const [zoomTarget, setZoomTarget] = useState(1);
 	const queue = usePdfQueue();
-	const selectedPdf = queue.pdfs.find((pdf) => pdf.id === queue.selectedId);
+	const { selectedPdf } = queue;
 	const review = useContractReview(selectedPdf ?? null);
 	const progress = useReviewProgress(selectedPdf?.id, review.analysis);
 	const [exportError, setExportError] = useState<string | null>(null);
@@ -55,10 +57,10 @@ export function PdfReviewApp() {
 		? review.processingIds.includes(selectedPdf.id)
 		: false;
 	const zoomIn = useCallback(() => {
-		setZoomTarget((current) => Math.min(2.5, current + 0.1));
+		setZoomTarget((current) => Math.min(MAX_ZOOM, current + 0.1));
 	}, []);
 	const zoomOut = useCallback(() => {
-		setZoomTarget((current) => Math.max(0.6, current - 0.1));
+		setZoomTarget((current) => Math.max(MIN_ZOOM, current - 0.1));
 	}, []);
 	const toggleHighlights = useCallback(() => {
 		setHighlightsVisible((visible) => !visible);
@@ -208,6 +210,10 @@ export function PdfReviewApp() {
 								<RiMarkPenFill aria-hidden="true" className="size-4" />
 							</button>
 						) : null}
+						<DebugNotesButton
+							documentName={selectedPdf?.name}
+							report={review.debugReport}
+						/>
 						{selectedPdf ? (
 							<ExportNotesButton
 								enabled={Boolean(
@@ -228,6 +234,8 @@ export function PdfReviewApp() {
 				</header>
 				<PdfViewer
 					findings={progress.allFindings}
+					notes={progress.notes}
+					onSaveNote={progress.saveNote}
 					onTextError={review.failExtraction}
 					onTextReady={handleTextReady}
 					pdf={selectedPdf ?? null}

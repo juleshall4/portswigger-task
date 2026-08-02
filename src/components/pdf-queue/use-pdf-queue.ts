@@ -7,11 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import {
-	hashPdf,
-	loadStoredPdfs,
-	replaceStoredPdfs,
-} from "../../storage/pdf-storage";
+import { loadStoredPdfs, replaceStoredPdfs } from "../../storage/pdf-storage";
 import {
 	movePdf,
 	type QueuedPdf,
@@ -96,7 +92,7 @@ export function usePdfQueue() {
 		[]
 	);
 
-	const addPdf = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+	const addPdf = useCallback((event: ChangeEvent<HTMLInputElement>) => {
 		const input = event.currentTarget;
 		const files = Array.from(input.files ?? []);
 		input.value = "";
@@ -105,29 +101,20 @@ export function usePdfQueue() {
 			return;
 		}
 
-		const addedOn = new Intl.DateTimeFormat(undefined, {
-			day: "numeric",
-			month: "short",
-		}).format(new Date());
-		const addedPdfs = await Promise.all(
-			files.map(async (file) => {
-				const contentHash = await hashPdf(file);
-				const url = URL.createObjectURL(file);
+		const addedPdfs = files.map((file) => {
+			const url = URL.createObjectURL(file);
 
-				pdfUrls.current.add(url);
+			pdfUrls.current.add(url);
 
-				return {
-					addedOn,
-					contentHash,
-					file,
-					id: crypto.randomUUID(),
-					name: getDisplayName(file.name),
-					status: "active" as const,
-					unread: true,
-					url,
-				};
-			})
-		);
+			return {
+				file,
+				id: crypto.randomUUID(),
+				name: getDisplayName(file.name),
+				status: "active" as const,
+				unread: true,
+				url,
+			};
+		});
 
 		setPdfs((current) => [...addedPdfs, ...current]);
 		setSelectedId(addedPdfs[0].id);

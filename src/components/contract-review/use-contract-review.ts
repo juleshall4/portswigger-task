@@ -4,17 +4,22 @@ import {
 	saveStoredAnalysis,
 } from "../../storage/pdf-storage";
 import type { QueuedPdf } from "../pdf-queue/types";
-import { loadCachedPdf } from "../pdf-viewer/pdf-document-cache";
 import { analyzeContract } from "./analyze-contract";
-import type { AnalysisStatus, ContractAnalysis, ContractPage } from "./types";
+import type {
+	AnalysisDebugReport,
+	AnalysisStatus,
+	ContractAnalysis,
+	ContractPage,
+} from "./types";
 
 interface AnalysisResult {
 	analysis: ContractAnalysis;
+	debugReport: AnalysisDebugReport | null;
 	storageError: string | null;
 }
 
 const pendingAnalyses = new Map<string, Promise<AnalysisResult>>();
-const cachedAnalyses = new Map<string, ContractAnalysis>();
+const cachedAnalyses = new Map<string, AnalysisResult>();
 
 async function getAnalysis(
 	pdf: Pick<QueuedPdf, "id" | "name">,
@@ -22,7 +27,7 @@ async function getAnalysis(
 ) {
 	const cachedAnalysis = cachedAnalyses.get(pdf.id);
 	if (cachedAnalysis) {
-		return { analysis: cachedAnalysis, storageError: null };
+		return cachedAnalysis;
 	}
 
 	const storedAnalysis = await loadStoredAnalysis(pdf.id).catch(() => {
@@ -31,8 +36,9 @@ async function getAnalysis(
 		);
 	});
 	if (storedAnalysis) {
-		cachedAnalyses.set(pdf.id, storedAnalysis);
-		return { analysis: storedAnalysis, storageError: null };
+		const result = { ...storedAnalysis, storageError: null };
+		cachedAnalyses.set(pdf.id, result);
+		return result;
 	}
 
 	let pending = pendingAnalyses.get(pdf.id);
@@ -45,14 +51,16 @@ async function getAnalysis(
 					segments: page.segments.map(({ id, text }) => ({ id, text })),
 				})),
 			},
-		}).then(async (analysis) => {
-			cachedAnalyses.set(pdf.id, analysis);
+		}).then(async ({ analysis, debugReport }) => {
+			const result = { analysis, debugReport, storageError: null };
+			cachedAnalyses.set(pdf.id, result);
 			try {
-				await saveStoredAnalysis(pdf.id, analysis);
-				return { analysis, storageError: null };
+				await saveStoredAnalysis(pdf.id, analysis, debugReport);
+				return result;
 			} catch {
 				return {
 					analysis,
+					debugReport,
 					storageError: "This review could not be saved locally.",
 				};
 			}
@@ -69,17 +77,17 @@ async function getAnalysis(
 	}
 }
 
-export function useContractReview(
-	pdf: QueuedPdf | null,
-	prefetchPdfs: QueuedPdf[] = []
-) {
+export function useContractReview(pdf: QueuedPdf | null) {
 	const pdfId = pdf?.id;
 	const pdfName = pdf?.name;
 	const cacheReady = useRef(false);
 	const requestId = useRef(0);
 	const pages = useRef<ContractPage[]>([]);
 	const [analysis, setAnalysis] = useState<ContractAnalysis | null>(() =>
-		pdfId ? (cachedAnalyses.get(pdfId) ?? null) : null
+		pdfId ? (cachedAnalyses.get(pdfId)?.analysis ?? null) : null
+	);
+	const [debugReport, setDebugReport] = useState<AnalysisDebugReport | null>(
+		() => (pdfId ? (cachedAnalyses.get(pdfId)?.debugReport ?? null) : null)
 	);
 	const [error, setError] = useState<string | null>(null);
 	const [processingIds, setProcessingIds] = useState<string[]>([]);
@@ -92,7 +100,8 @@ export function useContractReview(
 		cacheReady.current = false;
 		pages.current = [];
 		const cachedAnalysis = pdfId ? (cachedAnalyses.get(pdfId) ?? null) : null;
-		setAnalysis(cachedAnalysis);
+		setAnalysis(cachedAnalysis?.analysis ?? null);
+		setDebugReport(cachedAnalysis?.debugReport ?? null);
 		setError(null);
 		setStorageError(null);
 		if (pdfId) {
@@ -108,10 +117,13 @@ export function useContractReview(
 						return;
 					}
 					cacheReady.current = true;
-					const nextAnalysis = storedAnalysis ?? cachedAnalyses.get(pdfId);
+					const nextAnalysis = storedAnalysis
+						? { ...storedAnalysis, storageError: null }
+						: cachedAnalyses.get(pdfId);
 					if (nextAnalysis) {
 						cachedAnalyses.set(pdfId, nextAnalysis);
-						setAnalysis(nextAnalysis);
+						setAnalysis(nextAnalysis.analysis);
+						setDebugReport(nextAnalysis.debugReport);
 						setStatus("complete");
 					} else if (pages.current.length) {
 						setStatus("ready");
@@ -125,29 +137,6 @@ export function useContractReview(
 				});
 		}
 	}, [pdfId]);
-	useEffect(() => {
-		let cancelled = false;
-		const preloadPromise = Promise.all(
-			prefetchPdfs
-				.filter(
-					(candidate) => candidate.id !== pdfId && candidate.status === "active"
-				)
-				.map(async (candidate) => {
-					if (cancelled) {
-						return;
-					}
-					const cached = await loadCachedPdf(candidate).catch(() => null);
-					if (cached) {
-						await getAnalysis(candidate, cached.pages).catch(() => null);
-					}
-				})
-		);
-		preloadPromise.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	}, [pdfId, prefetchPdfs]);
-
 	const run = useCallback(
 		async (nextPages: ContractPage[]) => {
 			if (!(pdfId && pdfName)) {
@@ -158,6 +147,7 @@ export function useContractReview(
 			requestId.current += 1;
 			const currentRequest = requestId.current;
 			setAnalysis(null);
+			setDebugReport(null);
 			setError(null);
 			setStatus("analyzing");
 			setProcessingIds((current) =>
@@ -172,6 +162,7 @@ export function useContractReview(
 
 				if (requestId.current === currentRequest) {
 					setAnalysis(result.analysis);
+					setDebugReport(result.debugReport);
 					setStorageError(result.storageError);
 					setStatus("complete");
 				}
@@ -211,6 +202,7 @@ export function useContractReview(
 
 	return {
 		analysis,
+		debugReport,
 		error,
 		failExtraction,
 		prepare,

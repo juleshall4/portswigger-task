@@ -341,7 +341,9 @@ export async function createReviewNotesPdf({
 
 export async function exportReviewNotes(input: ReviewNotesExportInput) {
 	const { bytes, fileName } = await createReviewNotesPdf(input);
-	const blob = new Blob([bytes], { type: "application/pdf" });
+	const blob = new Blob([bytes.slice().buffer as ArrayBuffer], {
+		type: "application/pdf",
+	});
 	const url = URL.createObjectURL(blob);
 	const link = globalThis.document.createElement("a");
 	link.href = url;

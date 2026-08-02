@@ -1,14 +1,18 @@
-import { RiArrowRightLine } from "@remixicon/react";
+import { RiArrowRightLine, RiPencilLine } from "@remixicon/react";
 import {
 	type CSSProperties,
 	type FocusEvent,
 	type KeyboardEvent,
 	type MouseEvent,
 	useCallback,
-	useEffect,
-	useRef,
+	useState,
 } from "react";
-import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import {
+	type ContractFinding,
+	getSegmentPosition,
+	type TextSegment,
+} from "../contract-review/types";
+import { FindingNoteEditor } from "./finding-note-editor";
 
 export interface FindingHighlight {
 	finding: ContractFinding;
@@ -17,17 +21,36 @@ export interface FindingHighlight {
 
 export type FindingBubblePlacement = "above" | "below" | "left" | "right";
 
-const segmentIdPattern = /^p(\d+)-s(\d+)$/;
+const bubblePanelPositions: Record<
+	FindingBubblePlacement,
+	{ origin: string; position: string }
+> = {
+	above: {
+		origin: "origin-bottom",
+		position: "bottom-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2",
+	},
+	below: {
+		origin: "origin-top",
+		position: "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2",
+	},
+	left: {
+		origin: "origin-right",
+		position: "right-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2",
+	},
+	right: {
+		origin: "origin-left",
+		position: "left-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2",
+	},
+};
 
 function compareSegmentIds(left: string, right: string) {
-	const leftMatch = segmentIdPattern.exec(left);
-	const rightMatch = segmentIdPattern.exec(right);
-	if (!(leftMatch && rightMatch)) {
+	const leftPosition = getSegmentPosition(left);
+	const rightPosition = getSegmentPosition(right);
+	if (!(leftPosition && rightPosition)) {
 		return 0;
 	}
 	return (
-		Number(leftMatch[1]) - Number(rightMatch[1]) ||
-		Number(leftMatch[2]) - Number(rightMatch[2])
+		leftPosition[0] - rightPosition[0] || leftPosition[1] - rightPosition[1]
 	);
 }
 
@@ -68,9 +91,11 @@ interface FindingBubbleProps {
 	finding: ContractFinding;
 	findingCount: number;
 	findingIndex: number;
+	note: string;
 	onCollapse: (findingId: string) => void;
 	onNext: (findingId: string) => void;
 	onOpen: (findingId: string) => void;
+	onSaveNote: (findingId: string, note: string) => void;
 	onSelect: (findingId: string, target?: HTMLElement) => void;
 	open: boolean;
 	placement: FindingBubblePlacement;
@@ -81,89 +106,71 @@ export function FindingBubble({
 	finding,
 	findingCount,
 	findingIndex,
+	note,
 	onCollapse,
 	onNext,
 	onOpen,
+	onSaveNote,
 	onSelect,
 	open,
 	placement,
 	style,
 }: FindingBubbleProps) {
-	const bubbleRef = useRef<HTMLFieldSetElement>(null);
-	const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const [noteEditing, setNoteEditing] = useState(false);
 	const selectFinding = useCallback(
 		(event: MouseEvent<HTMLButtonElement>) => {
 			onSelect(finding.id, event.currentTarget);
 		},
 		[finding.id, onSelect]
 	);
-	const cancelCollapse = useCallback(() => {
-		if (collapseTimerRef.current !== null) {
-			clearTimeout(collapseTimerRef.current);
-			collapseTimerRef.current = null;
-		}
-	}, []);
-	const scheduleCollapse = useCallback(() => {
-		if (bubbleRef.current?.contains(globalThis.document.activeElement)) {
-			return;
-		}
-		cancelCollapse();
-		collapseTimerRef.current = globalThis.setTimeout(() => {
-			collapseTimerRef.current = null;
-			onCollapse(finding.id);
-		}, 120);
-	}, [cancelCollapse, finding.id, onCollapse]);
-	useEffect(() => cancelCollapse, [cancelCollapse]);
-	const handleBlur = useCallback(
-		(event: FocusEvent<HTMLFieldSetElement>) => {
-			if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-				scheduleCollapse();
-			}
-		},
-		[scheduleCollapse]
+	const editNote = useCallback(() => setNoteEditing(true), []);
+	const closeNoteEditor = useCallback(() => setNoteEditing(false), []);
+	const saveNote = useCallback(
+		(nextNote: string) => onSaveNote(finding.id, nextNote),
+		[finding.id, onSaveNote]
 	);
 	const handleKeyDown = useCallback(
 		(event: KeyboardEvent<HTMLFieldSetElement>) => {
 			if (event.key === "Escape") {
 				event.preventDefault();
-				cancelCollapse();
 				onCollapse(finding.id);
 			}
 		},
-		[cancelCollapse, finding.id, onCollapse]
+		[finding.id, onCollapse]
 	);
 	const openFinding = useCallback(() => {
-		cancelCollapse();
 		onOpen(finding.id);
-	}, [cancelCollapse, finding.id, onOpen]);
-	const nextFinding = useCallback(() => {
-		onNext(finding.id);
-	}, [finding.id, onNext]);
-	let panelPosition = "top-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
-	let panelOrigin = "origin-top";
-	if (placement === "right") {
-		panelPosition = "left-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
-		panelOrigin = "origin-left";
-	} else if (placement === "left") {
-		panelPosition = "right-[calc(100%_+_0.25rem)] top-1/2 -translate-y-1/2";
-		panelOrigin = "origin-right";
-	} else if (placement === "above") {
-		panelPosition = "bottom-[calc(100%_+_0.25rem)] left-1/2 -translate-x-1/2";
-		panelOrigin = "origin-bottom";
-	}
+	}, [finding.id, onOpen]);
+	const handleFocus = useCallback(
+		(event: FocusEvent<HTMLFieldSetElement>) => {
+			if (
+				event.target instanceof globalThis.HTMLElement &&
+				event.target.matches(":focus-visible")
+			) {
+				openFinding();
+			}
+		},
+		[openFinding]
+	);
+	const nextFinding = useCallback(
+		(event: MouseEvent<HTMLButtonElement>) => {
+			event.preventDefault();
+			event.stopPropagation();
+			onNext(finding.id);
+		},
+		[finding.id, onNext]
+	);
+	const { origin: panelOrigin, position: panelPosition } =
+		bubblePanelPositions[placement];
 
 	return (
 		<>
-			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the fieldset is the hover boundary for the bubble trigger */}
+			{/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: the fieldset groups the bubble keyboard interaction surface */}
 			<fieldset
 				className="pointer-events-auto absolute z-30 min-w-0 border-0 p-0"
 				data-finding-bubble={finding.id}
-				onBlur={handleBlur}
-				onFocus={openFinding}
+				onFocus={handleFocus}
 				onKeyDown={handleKeyDown}
-				onPointerEnter={openFinding}
-				onPointerLeave={scheduleCollapse}
-				ref={bubbleRef}
 				style={{
 					...style,
 					zoom: "calc(var(--pdf-ui-scale, 1) * var(--pdf-bubble-scale, 1))",
@@ -183,7 +190,7 @@ export function FindingBubble({
 				</button>
 				<div
 					aria-hidden={!open}
-					className={`pointer-events-none absolute z-30 ${panelPosition} ${open ? "pointer-events-auto" : ""}`}
+					className={`${open ? "pointer-events-auto" : "pointer-events-none"} absolute z-30 ${panelPosition}`}
 				>
 					<div
 						className={`w-52 min-w-0 rounded-md border border-white/10 bg-surface-secondary p-2.5 text-white shadow-xl transition-transform duration-200 ease-in-out ${panelOrigin} ${open ? "scale-100" : "scale-0"}`}
@@ -194,22 +201,49 @@ export function FindingBubble({
 					>
 						{open ? (
 							<>
-								<p className="break-words text-white/80 text-xs leading-4">
+								<p className="break-words font-medium text-[13px] text-white/80 leading-5">
 									{finding.summary}
 								</p>
-								<div className="mt-2 flex items-center justify-between gap-2">
-									<span className="text-[11px] text-white/45 tabular-nums">
+								{note && !noteEditing ? (
+									<div className="mt-2 mb-2">
+										<p className="truncate text-[11px] text-white/55">{note}</p>
+									</div>
+								) : null}
+								<div
+									className={`grid grid-cols-[2rem_1fr_2rem] items-center gap-1.5 ${note && !noteEditing ? "mt-0" : "mt-2"}`}
+								>
+									<button
+										aria-expanded={noteEditing}
+										aria-label={noteEditing ? "Close note editor" : "Add note"}
+										className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										data-tooltip={noteEditing ? "Close" : "Add Note"}
+										data-tooltip-side="top"
+										onClick={noteEditing ? closeNoteEditor : editNote}
+										type="button"
+									>
+										<RiPencilLine aria-hidden="true" className="size-3.5" />
+									</button>
+									<span className="text-center text-[11px] text-white/45 tabular-nums">
 										{findingIndex} of {findingCount}
 									</span>
 									<button
 										aria-label="Next finding"
-										className="flex size-6 cursor-pointer items-center justify-center rounded-md bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded bg-white/5 text-white/55 transition hover:bg-white/10 hover:text-white"
+										data-tooltip="Next finding"
+										data-tooltip-side="top"
 										onClick={nextFinding}
 										type="button"
 									>
-										<RiArrowRightLine aria-hidden="true" className="size-3.5" />
+										<RiArrowRightLine aria-hidden="true" className="size-4" />
 									</button>
 								</div>
+								{noteEditing ? (
+									<FindingNoteEditor
+										note={note}
+										onClose={closeNoteEditor}
+										onSave={saveNote}
+									/>
+								) : null}
 							</>
 						) : null}
 					</div>

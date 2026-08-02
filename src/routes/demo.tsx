@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PdfReviewApp } from "../components/pdf-review-app";
+import { ContractReviewPage } from "../pages/contract-review-page";
 
-export const Route = createFileRoute("/demo")({ component: PdfReviewApp });
+export const Route = createFileRoute("/demo")({
+	component: ContractReviewPage,
+});

@@ -1,5 +1,11 @@
+export const MAX_ZOOM = 2.5;
+export const MIN_ZOOM = 0.6;
+
 export function getNextZoom(current: number, deltaY: number) {
-	return Math.min(2.5, Math.max(0.6, current * Math.exp(-deltaY * 0.01)));
+	return Math.min(
+		MAX_ZOOM,
+		Math.max(MIN_ZOOM, current * Math.exp(-deltaY * 0.01))
+	);
 }
 
 export function getSmoothedZoom(current: number, target: number) {
@@ -9,7 +15,7 @@ export function getSmoothedZoom(current: number, target: number) {
 
 export function getFindingFitZoom(viewerWidth: number, rootFontSize: number) {
 	const availablePageWidth = viewerWidth / rootFontSize - 21.75;
-	return Math.min(2.5, Math.max(0.6, availablePageWidth / 42));
+	return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, availablePageWidth / 42));
 }
 
 export function getFindingTargetZoom(current: number, fit: number) {

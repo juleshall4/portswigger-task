@@ -1,9 +1,10 @@
-import type { QueuedPdf } from "../components/pdf-queue/types";
 import type {
+	AnalysisDebugReport,
 	ContractAnalysis,
 	FindingCategory,
 	ReviewProgress,
-} from "../components/pdf-review/types";
+} from "../components/contract-review/types";
+import type { QueuedPdf } from "../components/pdf-queue/types";
 
 const DATABASE_NAME = "portswigger-contract-review";
 const DATABASE_VERSION = 3;
@@ -15,6 +16,7 @@ interface StoredPdf extends Omit<QueuedPdf, "url"> {
 
 interface StoredAnalysis {
 	analysis: unknown;
+	debugReport?: unknown;
 	key: string;
 }
 
@@ -56,16 +58,6 @@ function transactionComplete(transaction: IDBTransaction) {
 		transaction.onerror = () => reject(transaction.error);
 		transaction.oncomplete = () => resolve();
 	});
-}
-
-export async function hashPdf(file: Blob) {
-	const digest = await crypto.subtle.digest(
-		"SHA-256",
-		await file.arrayBuffer()
-	);
-	return Array.from(new Uint8Array(digest), (byte) =>
-		byte.toString(16).padStart(2, "0")
-	).join("");
 }
 
 export async function loadStoredPdfs() {
@@ -172,6 +164,38 @@ function normalizeStoredAnalysis(value: unknown): ContractAnalysis | null {
 	return { findings: normalized, revision };
 }
 
+function normalizeStoredDebugReport(
+	value: unknown
+): AnalysisDebugReport | null {
+	return value && typeof value === "object"
+		? (value as AnalysisDebugReport)
+		: null;
+}
+
+function normalizeStoredNotes(value: unknown): Record<string, string> {
+	if (!(value && typeof value === "object")) {
+		return {};
+	}
+
+	return Object.fromEntries(
+		Object.entries(value).flatMap(([id, rawNote]) => {
+			let note: string;
+			if (typeof rawNote === "string") {
+				note = rawNote;
+			} else if (Array.isArray(rawNote)) {
+				note =
+					rawNote.find((entry): entry is string => typeof entry === "string") ??
+					"";
+			} else {
+				note = "";
+			}
+
+			const normalized = note.trim().slice(0, 500);
+			return normalized ? [[id, normalized] as const] : [];
+		})
+	);
+}
+
 export async function loadStoredAnalysis(documentId: string) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readonly");
@@ -180,17 +204,27 @@ export async function loadStoredAnalysis(documentId: string) {
 		store.get(analysisKey(documentId)) as IDBRequest<StoredAnalysis | undefined>
 	);
 
-	return normalizeStoredAnalysis(record?.analysis);
+	const analysis = normalizeStoredAnalysis(record?.analysis);
+	if (!analysis) {
+		return null;
+	}
+
+	return {
+		analysis,
+		debugReport: normalizeStoredDebugReport(record?.debugReport),
+	};
 }
 
 export async function saveStoredAnalysis(
 	documentId: string,
-	analysis: ContractAnalysis
+	analysis: ContractAnalysis,
+	debugReport: AnalysisDebugReport
 ) {
 	const database = await openDatabase();
 	const transaction = database.transaction("analyses", "readwrite");
 	transaction.objectStore("analyses").put({
 		analysis,
+		debugReport,
 		key: analysisKey(documentId),
 	} satisfies StoredAnalysis);
 	await transactionComplete(transaction);
@@ -207,28 +241,16 @@ export async function loadReviewProgress(documentId: string) {
 	}
 
 	const progress = value as {
-		completedIds?: unknown;
 		notes?: unknown;
-		reviewedIds?: unknown;
 		revision?: unknown;
 	};
-	const ids = progress.completedIds ?? progress.reviewedIds;
-	if (!(typeof progress.revision === "string" && Array.isArray(ids))) {
+	if (typeof progress.revision !== "string") {
 		return null;
 	}
-	const notes =
-		progress.notes && typeof progress.notes === "object"
-			? Object.fromEntries(
-					Object.entries(progress.notes).filter(
-						(entry): entry is [string, string] =>
-							typeof entry[0] === "string" && typeof entry[1] === "string"
-					)
-				)
-			: {};
+	const notes = normalizeStoredNotes(progress.notes);
 
 	return {
 		notes,
-		reviewedIds: ids.filter((id): id is string => typeof id === "string"),
 		revision: progress.revision,
 	};
 }

@@ -1,7 +1,7 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import type { ContractPage } from "../contract-review/types";
 import type { QueuedPdf } from "../pdf-queue/types";
-import type { ContractPage } from "../pdf-review/types";
 import { createTextSegments } from "./text-segments";
 
 export interface CachedPdfDocument {
