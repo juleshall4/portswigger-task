@@ -23,5 +23,5 @@ jobs:
 
       - run: bun run deploy
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.REDACTED }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.52c4b4d0a09d5c3223308a74e43d43f0 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
