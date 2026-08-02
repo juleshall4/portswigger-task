@@ -4,7 +4,7 @@ import { useCallback, useState } from "react";
 const demoVideoSource = "/demo.mp4";
 const repositoryUrl = "https://github.com/juleshall4/portswigger-task";
 
-export function SplashPage() {
+export function LandingPage() {
 	const [videoAvailable, setVideoAvailable] = useState(true);
 	const handleVideoError = useCallback(() => setVideoAvailable(false), []);
 

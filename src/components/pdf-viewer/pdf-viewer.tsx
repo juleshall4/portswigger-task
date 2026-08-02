@@ -12,9 +12,9 @@ import {
 	useRef,
 	useState,
 } from "react";
+import type { ContractFinding, ContractPage } from "../contract-review/types";
+import { getNextFindingId } from "../contract-review/use-review-progress";
 import type { QueuedPdf } from "../pdf-queue/types";
-import type { ContractFinding, ContractPage } from "../pdf-review/types";
-import { getNextFindingId } from "../pdf-review/use-review-progress";
 import { getCachedPdf, loadCachedPdf } from "./pdf-document-cache";
 import { PdfPage } from "./pdf-page";
 import {
