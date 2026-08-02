@@ -1,4 +1,5 @@
 import { RiAddLine, RiSubtractLine } from "@remixicon/react";
+import { MAX_ZOOM, MIN_ZOOM } from "./zoom";
 
 interface ZoomControlsProps {
 	onZoomIn: () => void;
@@ -13,7 +14,7 @@ export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
 				aria-label="Zoom out"
 				className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
 				data-tooltip="Zoom out"
-				disabled={zoom <= 0.6}
+				disabled={zoom <= MIN_ZOOM}
 				onClick={onZoomOut}
 				type="button"
 			>
@@ -26,7 +27,7 @@ export function ZoomControls({ onZoomIn, onZoomOut, zoom }: ZoomControlsProps) {
 				aria-label="Zoom in"
 				className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded text-white/55 transition hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
 				data-tooltip="Zoom in"
-				disabled={zoom >= 2.5}
+				disabled={zoom >= MAX_ZOOM}
 				onClick={onZoomIn}
 				type="button"
 			>
