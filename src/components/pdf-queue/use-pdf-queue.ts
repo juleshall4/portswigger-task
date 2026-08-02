@@ -7,7 +7,6 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { clearSessionData } from "../../storage/pdf-storage";
 import {
 	movePdf,
 	type QueuedPdf,
@@ -79,15 +78,6 @@ export function usePdfQueue() {
 	);
 	const renamePdf = useCallback((id: string, nextName: string) => {
 		setPdfs((current) => renamePdfInQueue(current, id, nextName));
-	}, []);
-	const clearSession = useCallback(() => {
-		for (const url of pdfUrls.current) {
-			URL.revokeObjectURL(url);
-		}
-		pdfUrls.current.clear();
-		clearSessionData();
-		setPdfs([]);
-		setSelectedId(null);
 	}, []);
 
 	const handlePdfAction = useCallback(
@@ -164,7 +154,6 @@ export function usePdfQueue() {
 	return {
 		addPdf,
 		allowPdfDrop,
-		clearSession,
 		dropPdf,
 		handlePdfAction,
 		pdfs,

@@ -43,8 +43,3 @@ export async function saveReviewProgress(
 	progress.set(documentId, nextProgress);
 	await Promise.resolve();
 }
-
-export function clearSessionData() {
-	analyses.clear();
-	progress.clear();
-}

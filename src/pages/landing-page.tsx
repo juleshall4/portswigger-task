@@ -50,8 +50,8 @@ export function LandingPage() {
 						A small experiment in making document reviews faster.
 					</h1>
 					<p className="mt-3 max-w-md font-light text-sm text-white/70 leading-5">
-						An AI powered workflow to help legal teams identify unusual clauses
-						faster, while keeping key decisions human-led.
+						An AI-assisted workflow to help legal teams identify important
+						information faster, while keeping key decisions human-led.
 					</p>
 					<div className="mt-6 flex flex-wrap items-center gap-2">
 						<a
@@ -68,7 +68,7 @@ export function LandingPage() {
 							target="_blank"
 						>
 							<RiGithubLine aria-hidden="true" className="size-4" />
-							View GitHub repository
+							View GitHub Repository
 						</a>
 					</div>
 				</section>

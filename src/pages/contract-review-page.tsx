@@ -1,4 +1,4 @@
-import { RiMarkPenFill } from "@remixicon/react";
+import { RiGithubLine, RiMarkPenFill } from "@remixicon/react";
 import {
 	type KeyboardEvent,
 	type PointerEvent,
@@ -66,11 +66,6 @@ export function ContractReviewPage() {
 	const toggleHighlights = useCallback(() => {
 		setHighlightsVisible((visible) => !visible);
 	}, []);
-	const clearSession = useCallback(() => {
-		review.clearSession();
-		queue.clearSession();
-		setExtractedPageState(null);
-	}, [queue.clearSession, review.clearSession]);
 	const handleTextReady = useCallback(
 		(nextPages: ContractPage[]) => {
 			if (selectedPdfId) {
@@ -165,11 +160,17 @@ export function ContractReviewPage() {
 				gridTemplateColumns: `${sidebarWidth}px minmax(0, 1fr)`,
 			}}
 		>
-			<PdfSidebar
-				onClearSession={clearSession}
-				processingPdfIds={review.processingIds}
-				queue={queue}
-			/>
+			<PdfSidebar processingPdfIds={review.processingIds} queue={queue} />
+			<a
+				className="absolute bottom-4 z-50 inline-flex h-10 -translate-x-1/2 items-center justify-center gap-1.5 rounded-md border border-white/20 bg-[#010409] px-3.5 font-regular text-sm text-white transition hover:bg-white/1 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+				href="https://github.com/juleshall4/portswigger-task"
+				rel="noreferrer"
+				style={{ left: sidebarWidth / 2 }}
+				target="_blank"
+			>
+				<RiGithubLine aria-hidden="true" className="size-4" />
+				View GitHub Repository
+			</a>
 			<button
 				aria-label="Resize sidebar"
 				className="absolute inset-y-0 z-40 w-2 -translate-x-1/2 cursor-col-resize touch-none"

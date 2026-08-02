@@ -1,20 +1,15 @@
-import { RiAddLine, RiDeleteBinLine } from "@remixicon/react";
+import { RiAddLine } from "@remixicon/react";
 import { useCallback, useState } from "react";
 import { PdfCard } from "./pdf-card";
 import { PdfGroupHeader } from "./pdf-group-header";
 import type { usePdfQueue } from "./use-pdf-queue";
 
 interface PdfSidebarProps {
-	onClearSession: () => void;
 	processingPdfIds: string[];
 	queue: ReturnType<typeof usePdfQueue>;
 }
 
-export function PdfSidebar({
-	onClearSession,
-	processingPdfIds,
-	queue,
-}: PdfSidebarProps) {
+export function PdfSidebar({ processingPdfIds, queue }: PdfSidebarProps) {
 	const [archivedOpen, setArchivedOpen] = useState(false);
 	const [inReviewOpen, setInReviewOpen] = useState(true);
 	const toggleArchived = useCallback(() => {
@@ -60,32 +55,20 @@ export function PdfSidebar({
 				>
 					<div className="flex items-center px-2 py-1.5">
 						<p className="font-regular text-sm text-white/85">Documents</p>
-						<div className="ml-auto flex items-center">
-							<button
-								aria-label="Clear session"
-								className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded-md text-white/45 transition hover:bg-white/8 hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
-								data-tooltip="Clear session"
-								disabled={!queue.pdfs.length}
-								onClick={onClearSession}
-								type="button"
-							>
-								<RiDeleteBinLine aria-hidden="true" className="size-3.5" />
-							</button>
-							<label
-								aria-label="Add PDFs"
-								className="icon-tooltip relative flex size-7 cursor-pointer items-center justify-center rounded-md text-white/85 transition hover:bg-white/8 hover:text-white"
-								data-tooltip="Add PDFs"
-							>
-								<RiAddLine aria-hidden="true" className="size-4" />
-								<input
-									accept=".pdf,application/pdf"
-									className="sr-only"
-									multiple
-									onChange={queue.addPdf}
-									type="file"
-								/>
-							</label>
-						</div>
+						<label
+							aria-label="Add PDFs"
+							className="icon-tooltip relative ml-auto flex size-7 cursor-pointer items-center justify-center rounded-md text-white/85 transition hover:bg-white/8 hover:text-white"
+							data-tooltip="Add PDFs"
+						>
+							<RiAddLine aria-hidden="true" className="size-4" />
+							<input
+								accept=".pdf,application/pdf"
+								className="sr-only"
+								multiple
+								onChange={queue.addPdf}
+								type="file"
+							/>
+						</label>
 					</div>
 					<div className="m-2 h-px bg-white/8" />
 					<div className="space-y-4">
