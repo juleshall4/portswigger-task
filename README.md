@@ -25,78 +25,65 @@ This area of the brief immediately grabbed my attention:
 
 That felt like the most actionable and immediate opportunity for this small prototype.
 
-I deliberately did not make questions, answers, or suggested amendments the main focus of this version. The right answer to that often depends on context outside the contract itself. A good answer might depend on an email thread, commercial deal, customer relationships, internal policy, or the company's preferred position.
+I deliberately did not make questions, answers, or suggested amendments the main focus of this version. The right answer to that often depends on context outside the contract itself, such as an email thread, commercial deal, customer relationships, internal policy, or the company's preferred position.
 
 For this version, I wanted to keep the scope narrower and safer: help the reviewer find the likely important parts of a document while keeping the judgement with them.
 
 ## How the workflow works
 
-The workflow is intentionally simple:
+From the reviewer's point of view, the workflow is intentionally simple:
 
 1. Upload one or more PDF documents.
-2. Extract the text from each page in the browser.
-3. Split the text into small, page-aware segments.
-4. Ask the first model pass to classify every segment as either likely boilerplate or worth looking at.
-5. Send only the potential findings to a second model pass.
-6. Merge related passages, remove unsupported candidates, and create short summaries.
-7. Validate that every finding refers back to real source text.
-8. Show the findings as highlights in the PDF viewer.
-9. Let the reviewer add notes and export the review notes.
+2. Read the amber highlights and their optional AI summaries.
+3. Click through the findings to navigate between them.
+4. Hover over grey text and clear the de-emphasis when you want to read it.
+5. Add notes to the findings.
+6. Export a notes page for your own review or to hand off to someone else.
 
-The exact contract wording stays visible in the document. The AI output helps the reviewer decide where to start.
+The exact contract wording and format stays visible in the document throughout. The reviewer can still read everything; the interface simply changes what gets attention first.
 
 ## Architecture and model pipeline
 
-Most of the document handling happens in the browser.
+The AI side works like a funnel: turn the PDF into labelled pieces of text, find the pieces that may need attention, tidy those candidates into useful findings, and check them against the original text before displaying them.
 
-The PDF is loaded with PDF.js. Text is extracted with its page and screen position so that model findings can later be connected back to the right place in the document. PDFs, reviews, and notes are stored locally in IndexedDB for this prototype.
+The PDF is loaded and read in the browser with PDF.js. It extracts the text from each page and keeps the page and screen position, so a model finding can later be connected back to the right place in the document. The extracted text is split into small, bounded chunks before it is sent for analysis.
 
-The browser sends extracted text to a TanStack server function. The server function calls the OpenAI Responses API without exposing the API key to the browser.
+The browser sends the extracted text, rather than the PDF file itself, to a TanStack server function. That function calls the OpenAI Responses API without exposing the API key to the browser. PDFs, reviews, and notes are stored locally in IndexedDB for this prototype.
 
 ```mermaid
 flowchart LR
-    subgraph INGEST["1 · Prepare"]
+    subgraph PREP["1 · Prepare text"]
         direction TB
-        A(["Upload PDF"]) --> B["PDF.js extracts text"]
-        B --> C["Page-aware text chunks"]
+        A["PDF.js extracts text"] --> B["Page-aware text segments"]
+        B --> C["Bounded chunks"]
     end
 
-    subgraph ANALYZE["2 · Analyse"]
+    subgraph MODELS["2 · Run model passes"]
         direction TB
-        D["GPT-5.6 Luna<br/>classify every segment"] --> E["Keep likely review candidates"]
+        D["GPT-5.6 Luna<br/>classify every segment"] --> E["Keep only `look` candidates"]
         E --> F["GPT-5.6 Terra<br/>merge and summarise"]
-        F --> G["Validate findings<br/>against source text"]
     end
 
-    subgraph REVIEW["3 · Review"]
+    subgraph CHECK["3 · Check output"]
         direction TB
-        H["Amber highlights<br/>direct attention"]
-        I["Grey boilerplate<br/>still recoverable"]
-        H --> J["Click through findings"]
-        I --> J
-        J --> K["Add notes or export<br/>notes page"]
+        G["Strict JSON schema"] --> H["Verify segment IDs<br/>against source text"]
+        H --> I["Validated findings"]
     end
 
     C --> D
-    G --> H
-    G --> I
+    F --> G
 
     classDef input fill:#eaf5ff,stroke:#6ca6d8,color:#102a43;
     classDef ai fill:#fff4dc,stroke:#d29b32,color:#3d2b0b;
-    classDef amber fill:#fff1bd,stroke:#d49319,color:#4a3200;
-    classDef muted fill:#eef0f2,stroke:#89919b,color:#28323c;
-    classDef action fill:#e9f7ef,stroke:#65a87b,color:#173524;
+    classDef check fill:#e9f7ef,stroke:#65a87b,color:#173524;
 
     class A,B,C input;
-    class D,E,F,G ai;
-    class H amber;
-    class I muted;
-    class J action;
-    class K action;
+    class D,E,F ai;
+    class G,H,I check;
 
-    style INGEST fill:#f7fbff,stroke:#9fc7e6,stroke-width:1px
-    style ANALYZE fill:#fffbf2,stroke:#e0bd73,stroke-width:1px
-    style REVIEW fill:#f8faf9,stroke:#a9cdb5,stroke-width:1px
+    style PREP fill:#f7fbff,stroke:#9fc7e6,stroke-width:1px
+    style MODELS fill:#fffbf2,stroke:#e0bd73,stroke-width:1px
+    style CHECK fill:#f8faf9,stroke:#a9cdb5,stroke-width:1px
 ```
 
 ### First pass
