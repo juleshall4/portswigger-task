@@ -3,6 +3,7 @@ import type {
 	AnalysisDebugCandidate,
 	AnalysisDebugChunk,
 	AnalysisDebugClassification,
+	AnalysisDebugDecision,
 	AnalysisDebugJsonValue,
 	AnalysisDebugReport,
 	AnalysisDebugSegment,
@@ -548,15 +549,105 @@ function createDebugReport({
 export function normalizeFinalAnalysis(
 	value: unknown,
 	input: AnalysisInput,
-	candidateIds: Set<string>
+	candidateGroups: ReadonlyMap<string, string[]>
 ): ContractAnalysis {
+	return normalizeFinalAnalysisResult(value, input, candidateGroups).analysis;
+}
+
+interface NormalizedFinalAnalysis {
+	analysis: ContractAnalysis;
+	decisions: AnalysisDebugDecision[];
+}
+
+interface ModelDecision {
+	candidateIds: string[];
+	decision: "discard" | "retain";
+	reason: string;
+}
+
+interface NormalizedLookFinding extends Omit<ContractFinding, "id"> {
+	candidateKey: string;
+}
+
+function candidateKey(candidateIds: readonly string[]) {
+	return [...candidateIds].sort().join("|");
+}
+
+function normalizeFinalAnalysisResult(
+	value: unknown,
+	input: AnalysisInput,
+	candidateGroups: ReadonlyMap<string, string[]>
+): NormalizedFinalAnalysis {
 	if (!(value && typeof value === "object")) {
 		throw new Error("The model returned an invalid final analysis.");
 	}
 
-	const result = value as { findings?: unknown };
-	if (!Array.isArray(result.findings)) {
+	const result = value as { decisions?: unknown; findings?: unknown };
+	if (!(Array.isArray(result.decisions) && Array.isArray(result.findings))) {
 		throw new Error("The model returned an invalid final analysis.");
+	}
+
+	const decisionsByKey = new Map<string, ModelDecision>();
+	const coveredCandidateIds = new Set<string>();
+	const decisions = result.decisions.map((rawDecision) => {
+		if (!(rawDecision && typeof rawDecision === "object")) {
+			throw new Error("The model returned an invalid Terra decision.");
+		}
+
+		const decision = rawDecision as Partial<ModelDecision>;
+		if (
+			!(
+				Array.isArray(decision.candidateIds) &&
+				decision.candidateIds.length > 0 &&
+				decision.candidateIds.every((id) => typeof id === "string") &&
+				typeof decision.decision === "string" &&
+				(decision.decision === "discard" || decision.decision === "retain") &&
+				typeof decision.reason === "string"
+			)
+		) {
+			throw new Error("The model returned an invalid Terra decision.");
+		}
+
+		const candidateIds = decision.candidateIds as string[];
+		if (
+			new Set(candidateIds).size !== candidateIds.length ||
+			candidateIds.some(
+				(candidateId) =>
+					!candidateGroups.has(candidateId) ||
+					coveredCandidateIds.has(candidateId)
+			)
+		) {
+			throw new Error(
+				"The model did not account for every candidate exactly once."
+			);
+		}
+
+		const reason = decision.reason.trim();
+		if (!reason) {
+			throw new Error("The model returned an empty Terra decision reason.");
+		}
+
+		for (const candidateId of candidateIds) {
+			coveredCandidateIds.add(candidateId);
+		}
+
+		const normalized = {
+			candidateIds,
+			decision: decision.decision as ModelDecision["decision"],
+			reason,
+		};
+		const key = candidateKey(candidateIds);
+		if (decisionsByKey.has(key)) {
+			throw new Error("The model returned duplicate Terra decisions.");
+		}
+		decisionsByKey.set(key, normalized);
+		return normalized;
+	});
+
+	if (coveredCandidateIds.size !== candidateGroups.size) {
+		throw new Error(
+			"The model did not account for every candidate exactly once."
+		);
 	}
 
 	const segments = flattenSegments(input);
@@ -567,59 +658,100 @@ export function normalizeFinalAnalysis(
 		segments.map((segment, index) => [segment.id, index])
 	);
 	const usedIds = new Set<string>();
-	const lookFindings = result.findings.map((rawFinding) => {
-		if (!(rawFinding && typeof rawFinding === "object")) {
-			throw new Error("The model returned an invalid final finding.");
-		}
+	const retainedFindingKeys = new Set<string>();
+	const lookFindings: NormalizedLookFinding[] = result.findings.map(
+		(rawFinding) => {
+			if (!(rawFinding && typeof rawFinding === "object")) {
+				throw new Error("The model returned an invalid final finding.");
+			}
 
-		const finding = rawFinding as Partial<ContractFinding>;
-		if (
-			!(
-				finding.category === "look" &&
-				Array.isArray(finding.segmentIds) &&
-				finding.segmentIds.length > 0 &&
-				typeof finding.summary === "string" &&
-				typeof finding.title === "string"
-			)
-		) {
-			throw new Error("The model returned an invalid final finding.");
-		}
+			const finding = rawFinding as Partial<ContractFinding> & {
+				candidateIds?: unknown;
+			};
+			if (
+				!(
+					finding.category === "look" &&
+					Array.isArray(finding.candidateIds) &&
+					finding.candidateIds.length > 0 &&
+					finding.candidateIds.every((id) => typeof id === "string") &&
+					Array.isArray(finding.segmentIds) &&
+					finding.segmentIds.length > 0 &&
+					typeof finding.summary === "string" &&
+					typeof finding.title === "string"
+				)
+			) {
+				throw new Error("The model returned an invalid final finding.");
+			}
 
-		const segmentIds = finding.segmentIds as unknown[];
-		if (
-			new Set(segmentIds).size !== segmentIds.length ||
-			!segmentIds.every(
-				(id) =>
-					typeof id === "string" &&
-					candidateIds.has(id) &&
-					segmentText.has(id) &&
-					!usedIds.has(id)
-			)
-		) {
-			throw new Error("The final analysis referenced an invalid segment.");
-		}
+			const candidateIds = finding.candidateIds as string[];
+			const findingKey = candidateKey(candidateIds);
+			const decision = decisionsByKey.get(findingKey);
+			if (
+				new Set(candidateIds).size !== candidateIds.length ||
+				candidateIds.some((candidateId) => !candidateGroups.has(candidateId)) ||
+				!decision ||
+				decision.decision !== "retain" ||
+				retainedFindingKeys.has(findingKey)
+			) {
+				throw new Error("The final analysis referenced an invalid candidate.");
+			}
 
-		const orderedSegmentIds = (segmentIds as string[]).sort(
-			(a, b) => (segmentOrder.get(a) ?? 0) - (segmentOrder.get(b) ?? 0)
+			const segmentIds = finding.segmentIds as unknown[];
+			const expectedSegmentIds = candidateIds.flatMap(
+				(candidateId) => candidateGroups.get(candidateId) ?? []
+			);
+			if (
+				new Set(segmentIds).size !== segmentIds.length ||
+				new Set(expectedSegmentIds).size !== expectedSegmentIds.length ||
+				segmentIds.length !== expectedSegmentIds.length ||
+				!segmentIds.every((id) => typeof id === "string") ||
+				!(segmentIds as string[]).every((id) =>
+					expectedSegmentIds.includes(id)
+				) ||
+				!segmentIds.every(
+					(id) =>
+						typeof id === "string" && segmentText.has(id) && !usedIds.has(id)
+				)
+			) {
+				throw new Error("The final analysis referenced an invalid segment.");
+			}
+
+			const orderedSegmentIds = (segmentIds as string[]).sort(
+				(a, b) => (segmentOrder.get(a) ?? 0) - (segmentOrder.get(b) ?? 0)
+			);
+			for (const id of orderedSegmentIds) {
+				usedIds.add(id);
+			}
+			retainedFindingKeys.add(findingKey);
+
+			const summary = finding.summary.trim();
+			const title = finding.title.trim();
+			if (!(title && summary) || countWords(summary) > maxSummaryWords) {
+				throw new Error("The model returned an invalid final finding.");
+			}
+
+			return {
+				candidateKey: findingKey,
+				category: "look" as const,
+				quote: orderedSegmentIds.map((id) => segmentText.get(id)).join(" "),
+				segmentIds: orderedSegmentIds,
+				summary,
+				title,
+			};
+		}
+	);
+
+	if (
+		decisions.some(
+			(decision) =>
+				decision.decision === "retain" &&
+				!retainedFindingKeys.has(candidateKey(decision.candidateIds))
+		)
+	) {
+		throw new Error(
+			"The model omitted a retained candidate from its findings."
 		);
-		for (const id of orderedSegmentIds) {
-			usedIds.add(id);
-		}
-
-		const summary = finding.summary.trim();
-		const title = finding.title.trim();
-		if (!(title && summary) || countWords(summary) > maxSummaryWords) {
-			throw new Error("The model returned an invalid final finding.");
-		}
-
-		return {
-			category: "look" as const,
-			quote: orderedSegmentIds.map((id) => segmentText.get(id)).join(" "),
-			segmentIds: orderedSegmentIds,
-			summary,
-			title,
-		};
-	});
+	}
 
 	lookFindings.sort(
 		(a, b) =>
@@ -627,10 +759,12 @@ export function normalizeFinalAnalysis(
 			(segmentOrder.get(b.segmentIds[0]) ?? 0)
 	);
 
-	const findings: ContractFinding[] = lookFindings.map((finding, index) => ({
-		...finding,
-		id: `finding-${index + 1}`,
-	}));
+	const findings: ContractFinding[] = lookFindings.map(
+		({ candidateKey: _, ...finding }, index) => ({
+			...finding,
+			id: `finding-${index + 1}`,
+		})
+	);
 	const ignoredIds = segments
 		.filter(({ id }) => !usedIds.has(id))
 		.map(({ id }) => id);
@@ -638,7 +772,24 @@ export function normalizeFinalAnalysis(
 		findings.push(createIgnoredFinding(ignoredIds));
 	}
 
-	return { findings, revision: crypto.randomUUID() };
+	const findingIdByCandidateKey = new Map<string, string>();
+	lookFindings.forEach((finding, index) => {
+		findingIdByCandidateKey.set(finding.candidateKey, `finding-${index + 1}`);
+	});
+
+	return {
+		analysis: { findings, revision: crypto.randomUUID() },
+		decisions: decisions.map((decision) => ({
+			candidateIds: decision.candidateIds,
+			decision: decision.decision,
+			findingId:
+				decision.decision === "retain"
+					? (findingIdByCandidateKey.get(candidateKey(decision.candidateIds)) ??
+						null)
+					: null,
+			reason: decision.reason,
+		})),
+	};
 }
 
 export const analyzeContract = createServerFn({ method: "POST" })
@@ -750,8 +901,8 @@ export const analyzeContract = createServerFn({ method: "POST" })
 			};
 		}
 
-		const candidateIds = new Set(
-			candidateGroups.flatMap(({ segmentIds }) => segmentIds)
+		const candidateGroupSegments = new Map(
+			candidateGroups.map(({ id, segmentIds }) => [id, segmentIds])
 		);
 		const adjudicationStartedAt = performance.now();
 		const finalResponse = await requestStructuredOutput({
@@ -768,11 +919,12 @@ export const analyzeContract = createServerFn({ method: "POST" })
 			schema: adjudicationSchema,
 			stage: "final contract adjudication",
 		});
-		const analysis = normalizeFinalAnalysis(
+		const normalized = normalizeFinalAnalysisResult(
 			finalResponse.output,
 			data,
-			candidateIds
+			candidateGroupSegments
 		);
+		const { analysis } = normalized;
 		return {
 			analysis,
 			debugReport: createDebugReport({
@@ -780,6 +932,7 @@ export const analyzeContract = createServerFn({ method: "POST" })
 					candidates: candidateGroups.map(
 						({ source: _, ...candidate }) => candidate
 					),
+					decisions: normalized.decisions,
 					durationMs: Math.round(performance.now() - adjudicationStartedAt),
 					model: "gpt-5.6-terra",
 					output: finalResponse.output as AnalysisDebugJsonValue,

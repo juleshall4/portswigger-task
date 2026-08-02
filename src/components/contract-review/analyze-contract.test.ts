@@ -72,8 +72,21 @@ assert.throws(() =>
 
 const analysis = normalizeFinalAnalysis(
 	{
+		decisions: [
+			{
+				candidateIds: ["candidate-1"],
+				decision: "retain",
+				reason: "The segment states a specific contractual term.",
+			},
+			{
+				candidateIds: ["candidate-2"],
+				decision: "discard",
+				reason: "The segment is ordinary boilerplate.",
+			},
+		],
 		findings: [
 			{
+				candidateIds: ["candidate-1"],
 				category: "look",
 				segmentIds: ["p1-s2"],
 				summary: "The term applies to this agreement.",
@@ -82,7 +95,10 @@ const analysis = normalizeFinalAnalysis(
 		],
 	},
 	input,
-	new Set(["p1-s2"])
+	new Map([
+		["candidate-1", ["p1-s2"]],
+		["candidate-2", ["p1-s1", "p2-s1"]],
+	])
 );
 assert.deepEqual(analysis.findings[0]?.segmentIds, ["p1-s2"]);
 assert.deepEqual(analysis.findings[1]?.segmentIds, ["p1-s1", "p2-s1"]);

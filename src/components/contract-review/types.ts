@@ -69,6 +69,13 @@ export interface AnalysisDebugCandidate {
 	segmentIds: string[];
 }
 
+export interface AnalysisDebugDecision {
+	candidateIds: string[];
+	decision: "discard" | "retain";
+	findingId: string | null;
+	reason: string;
+}
+
 export interface AnalysisDebugSegment {
 	candidateCategory: FindingCategory;
 	candidateId: string | null;
@@ -93,6 +100,7 @@ export interface AnalysisDebugChunk {
 export interface AnalysisDebugReport {
 	adjudicationStage: {
 		candidates: AnalysisDebugCandidate[];
+		decisions: AnalysisDebugDecision[];
 		durationMs: number;
 		model: string;
 		output: AnalysisDebugJsonValue;
