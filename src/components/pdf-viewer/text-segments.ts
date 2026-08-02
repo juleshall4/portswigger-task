@@ -1,4 +1,4 @@
-import type { TextSegment } from "../pdf-review/types";
+import type { TextSegment } from "../contract-review/types";
 
 interface PdfTextItem {
 	height?: number;

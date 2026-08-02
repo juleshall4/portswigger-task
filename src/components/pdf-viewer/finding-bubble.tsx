@@ -11,7 +11,7 @@ import {
 	type ContractFinding,
 	getSegmentPosition,
 	type TextSegment,
-} from "../pdf-review/types";
+} from "../contract-review/types";
 import { FindingNoteEditor } from "./finding-note-editor";
 
 export interface FindingHighlight {

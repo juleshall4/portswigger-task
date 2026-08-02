@@ -6,26 +6,29 @@ import {
 	useEffect,
 	useState,
 } from "react";
-import { PdfSidebar } from "./pdf-queue/pdf-sidebar";
-import { getSidebarWidth, MIN_SIDEBAR_WIDTH } from "./pdf-queue/sidebar-width";
-import { usePdfQueue } from "./pdf-queue/use-pdf-queue";
-import { AnalysisOverlay } from "./pdf-review/analysis-overlay";
-import { ExportNotesButton } from "./pdf-review/export-notes-button";
-import { exportReviewNotes } from "./pdf-review/export-review-notes";
-import type { ContractPage } from "./pdf-review/types";
-import { useContractReview } from "./pdf-review/use-contract-review";
-import { useReviewProgress } from "./pdf-review/use-review-progress";
-import { EditablePdfTitle } from "./pdf-viewer/editable-pdf-title";
-import { PdfViewer } from "./pdf-viewer/pdf-viewer";
-import { MAX_ZOOM, MIN_ZOOM } from "./pdf-viewer/zoom";
-import { ZoomControls } from "./pdf-viewer/zoom-controls";
+import { AnalysisOverlay } from "../components/contract-review/analysis-overlay";
+import { ExportNotesButton } from "../components/contract-review/export-notes-button";
+import { exportReviewNotes } from "../components/contract-review/export-review-notes";
+import type { ContractPage } from "../components/contract-review/types";
+import { useContractReview } from "../components/contract-review/use-contract-review";
+import { useReviewProgress } from "../components/contract-review/use-review-progress";
+import { PdfSidebar } from "../components/pdf-queue/pdf-sidebar";
+import {
+	getSidebarWidth,
+	MIN_SIDEBAR_WIDTH,
+} from "../components/pdf-queue/sidebar-width";
+import { usePdfQueue } from "../components/pdf-queue/use-pdf-queue";
+import { EditablePdfTitle } from "../components/pdf-viewer/editable-pdf-title";
+import { PdfViewer } from "../components/pdf-viewer/pdf-viewer";
+import { MAX_ZOOM, MIN_ZOOM } from "../components/pdf-viewer/zoom";
+import { ZoomControls } from "../components/pdf-viewer/zoom-controls";
 
 interface ExtractedPageState {
 	pages: ContractPage[];
 	pdfId: string;
 }
 
-export function PdfReviewApp() {
+export function ContractReviewPage() {
 	const [highlightsVisible, setHighlightsVisible] = useState(true);
 	const [resizingSidebar, setResizingSidebar] = useState(false);
 	const [sidebarWidth, setSidebarWidth] = useState(MIN_SIDEBAR_WIDTH);

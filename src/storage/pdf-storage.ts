@@ -1,9 +1,9 @@
-import type { QueuedPdf } from "../components/pdf-queue/types";
 import type {
 	ContractAnalysis,
 	FindingCategory,
 	ReviewProgress,
-} from "../components/pdf-review/types";
+} from "../components/contract-review/types";
+import type { QueuedPdf } from "../components/pdf-queue/types";
 
 const DATABASE_NAME = "portswigger-contract-review";
 const DATABASE_VERSION = 3;

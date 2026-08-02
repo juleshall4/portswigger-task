@@ -7,7 +7,7 @@ import {
 	useRef,
 	useState,
 } from "react";
-import type { ContractFinding, TextSegment } from "../pdf-review/types";
+import type { ContractFinding, TextSegment } from "../contract-review/types";
 import {
 	FindingBubble,
 	type FindingBubblePlacement,

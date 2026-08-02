@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import type { ContractFinding, TextSegment } from "../pdf-review/types";
-import { sortFindings } from "../pdf-review/use-review-progress";
+import type { ContractFinding, TextSegment } from "../contract-review/types";
+import { sortFindings } from "../contract-review/use-review-progress";
 import {
 	getBubbleAnchor,
 	getBubbleFindings,
