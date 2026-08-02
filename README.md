@@ -2,10 +2,9 @@
 
 ![Contract review preview](docs/images/preview.png)
 
-<p align="center">
-  An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.<br />
-  <em>The tool directs attention. It does not make legal judgements.</em>
-</p>
+An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.
+
+> The tool directs attention. It does not make legal judgements.
 
 This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
