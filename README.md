@@ -1,33 +1,31 @@
-An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter the most.
+## Portswigger Task
+
+An AI-assisted way to direct a legal reviewer's attention to the parts of a contract that matter most, so they can review documents more efficiently.
 
 > The tool directs attention. It does not make legal judgements.
 
-This is a prototype built for the PortSwigger AI Pioneer application task.
-
-## What it is
-
-This tool uses [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
+This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
 - text that is likely to be familiar boilerplate
 - text that is likely to be worth reading more closely
 
-Rather than asking the AI to decide what a clause means, the tool identifies likely routine passages and surfaces passages that are less obviously routine. The original document stays in view, and the reviewer remains responsible for deciding what matters.
+Likely boilerplate is shown in grey, diverting attention away from it. You can read it by hovering over it and clearing the de-emphasis.
 
-The tool is not intended to decide whether wording is acceptable, give legal advice, approve a contract, or suggest what someone should agree to.
+The parts that are most worth reading are highlighted in amber, directing the readers attention towards them. Each highlight has a short AI summary if needed, and each highlight can be clicked to navigate through the document.
 
-The lawyer should always remain responsible for understanding the contract and making the decision.
+The export button creates a short notes page for your own review or to hand off to someone else. It contains a summary of the likely points to be read. It uses the same naming convention as the source document, with `-notes` added to keep the files associated in the file system.
 
 ## Why it exists
 
-The brief put the problem well:
+This area of the brief immediately grabbed my attention:
 
 > Like a lot of companies, our small in-house legal team gets a steady stream of low-stakes, fairly standard commercial contracts to review - mutual NDAs, small customer order forms, that kind of thing. Most are 80% boilerplate.
 
-That felt like the first actionable and most immediate opportunity. This is not about reducing the amount of information a reviewer reads. It is about directing their attention towards the parts of a document most likely to need a closer look, so they can spend their time more efficiently.
+That felt like the most actionable and immediate opportunity for this small prototype.
 
-I deliberately did not make questions, answers, or suggested amendments the main focus of this version. That work could be useful, but it is often context-specific. A good answer might depend on the email thread, the commercial deal, the customer relationship, internal policy, or the company's preferred position.
+I deliberately did not make questions, answers, or suggested amendments the main focus of this version. The right answer to that often depends on context outside the contract itself. A good answer might depend on an email thread, commercial deal, customer relationships, internal policy, or the company's preferred position.
 
-Without that context, an AI-generated answer or redline can look confident while missing the point. For this version, I wanted to keep the scope narrower and safer: help the reviewer find the likely important parts of a document while keeping the judgement with them.
+For this version, I wanted to keep the scope narrower and safer: help the reviewer find the likely important parts of a document while keeping the judgement with them.
 
 ## How the workflow works
 
