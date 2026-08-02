@@ -44,29 +44,25 @@ The exact contract wording and format stays visible in the document throughout. 
 
 ## Architecture and model pipeline
 
-The AI side works like a funnel: turn the PDF into labelled pieces of text, find the pieces that may need attention, tidy those candidates into useful findings, and check them against the original text before displaying them.
-
-The PDF is loaded and read in the browser with PDF.js. It extracts the text from each page and keeps the page and screen position, so a model finding can later be connected back to the right place in the document. The extracted text is split into small, bounded chunks before it is sent for analysis.
-
-The browser sends the extracted text, rather than the PDF file itself, to a TanStack server function. That function calls the OpenAI Responses API without exposing the API key to the browser. PDFs, reviews, and notes are stored locally in IndexedDB for this prototype.
+PDFs are visual documents, but the models are given text. In the browser, PDF.js extracts the words and where they appear on each page, then groups them into small chunks. Those text chunks are sent to a TanStack server function, which calls the OpenAI Responses API.
 
 ```mermaid
 flowchart LR
     subgraph PREP["1 · Prepare text"]
         direction TB
-        A["PDF.js extracts text"] --> B["Page-aware text segments"]
-        B --> C["Bounded chunks"]
+        A["Extract words from PDF"] --> B["Keep page positions"]
+        B --> C["Split into small chunks"]
     end
 
     subgraph MODELS["2 · Run model passes"]
         direction TB
-        D["GPT-5.6 Luna<br/>classify every segment"] --> E["Keep only `look` candidates"]
-        E --> F["GPT-5.6 Terra<br/>merge and summarise"]
+        D["GPT-5.6 Luna<br/>label every segment"] --> E["Keep only `look` segments"]
+        E --> F["GPT-5.6 Terra<br/>group and summarise"]
     end
 
     subgraph CHECK["3 · Check output"]
         direction TB
-        G["Strict JSON schema"] --> H["Verify segment IDs<br/>against source text"]
+        G["Check response format"] --> H["Check findings<br/>against source text"]
         H --> I["Validated findings"]
     end
 
@@ -88,41 +84,36 @@ flowchart LR
 
 ### First pass
 
-The first pass uses [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) (`gpt-5.6-luna`).
-
-Its job is deliberately limited. It classifies every supplied text segment exactly once:
+[GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) is the sorting pass. It looks at every text segment and gives it one of two labels:
 
 - `ignore`: likely familiar boilerplate
 - `look`: unusual, deal-specific, uncertain, or not confidently boilerplate
 
-The first pass does not create polished summaries or recommendations. If the model is uncertain, the instructions tell it to return `look`.
-
-Longer documents are split into chunks, and those chunks can be analysed in parallel.
+This is a reading-priority signal, not a legal judgement. Luna does not create summaries or recommendations. If it is uncertain, the segment is marked `look`, and document chunks can be analysed in parallel.
 
 ### Second pass
 
-The second pass uses [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) (`gpt-5.6-terra`).
+[GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) is the clean-up pass. It only sees the `look` segments and their exact source text. It:
 
-It only receives the candidates from the first pass, together with their source text. Its job is to:
+- merges candidates that belong to the same clause
+- discards unsupported or ordinary boilerplate candidates
+- creates a short title and summary
 
-- merge candidates that belong to the same clause
-- discard unsupported or ordinary boilerplate candidates
-- create a short title and summary
-- keep the final list small enough to be useful
-
-The second pass is not asked to say whether a clause is acceptable or what should be changed.
+It is not asked to decide whether a clause is acceptable or suggest changes. Because it only sees the shortlist, it does not need to reread the whole contract.
 
 ### Validation
 
-The model responses use strict JSON schemas. The application also checks that:
+Before showing anything, the app checks that every piece of text received a label, every finding points to real source text, and no duplicate or invented references were added. It keeps summaries short, rebuilds quotations from the original text, and does not show findings that fail these checks. Together, these checks make the output more reliable while keeping the document as the source of truth.
 
-- every segment was classified exactly once in the first pass
-- final findings only refer to valid candidate segments
-- findings do not contain duplicate or invented segment IDs
-- summaries stay within a fixed length
-- highlighted quotations are reconstructed from the original extracted text
+## Cost and usage
 
-This keeps the output predictable and ties the model back to the document it was given.
+The two-pass process also helps to control cost. The cheaper [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) handles the broad first read because every chunk needs to be considered. The more expensive [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) is reserved for the smaller set of passages Luna marks as worth looking at, rather than paying for it to reread the whole document.
+
+For this prototype only, completed reviews are cached in the browser, so reopening a document does not call the models again. Document and output limits also cap usage; production would add proper budgets, rate limits, and spend alerts.
+
+At the time of writing, converted roughly to GBP, Luna costs about £0.15 input / £0.89 output per million tokens and Terra about £1.48 / £8.90.
+
+A typical text-based contract costs roughly **£0.02–£0.04** to review — approximately **£2–£4 for 100 PDFs** or **£20–£40 for 1,000 PDFs**. These are estimates and vary with document length.
 
 ## Security and privacy considerations
 
@@ -147,7 +138,51 @@ Before using a system like this in production, I would add:
 
 The current security assumptions and planned controls are documented in [`security.md`](security.md).
 
+## Evaluation plan
+
+In production, I would evaluate this in two phases: first, whether it can identify passages that reviewers consider important; and second, whether it helps a reviewer complete the work faster without missing them.
+
+### Phase one: can it find the same things?
+
+I would create a representative first test set of sample documents and ask a large sample of experienced reviewers to independently label the passages that deserve attention, based on the raw contract text. Importance is subjective to a degree, so I would look for agreement across the labels and record disagreements rather than relying on one person's judgement.
+
+I would compare the AI's findings with the combined reviewer labels. This phase would be purely about detection: did the AI highlight the passages that reviewers considered important?
+
+The main measures would be:
+
+- recall of important passages
+- false negatives, especially important clauses that were missed
+- precision of the highlighted passages
+- whether the summaries accurately reflect the raw text
+
+### Phase two: does it make the review faster?
+
+I would only move to this phase once Phase one had shown that the tool can reliably identify the same important passages as the reviewers.
+
+I would use a separate second test set made up of document pairs. Each pair would match on style, structure, amount of text, and number and type of clauses, while differing in its actual wording, order of clauses and content. The same reviewer would complete one document with the tool and its counterpart without it, with the order varied to reduce learning and fatigue effects.
+
+With the reviewer's consent, a test build could use a hidden timer and event logging. Keeping these measures out of the interface would avoid influencing or pressuring the reviewer during the test.
+
+I would compare total review time, time to find the important passages, and whether anything was missed. This phase would test whether the tool improves efficiency, rather than just agreeing with the initial labels.
+
+Separately, I would test difficult or misleading documents to make sure the tool flags uncertainty instead of dismissing text as boilerplate.
+
+## Known limitations
+
+- This is a prototype and is not safe for untrusted or sensitive contracts.
+- Prompt-injection controls are not implemented.
+- The tool does not provide legal advice, approve wording, answer questions, or suggest amendments.
+- It only has access to the document itself, not related emails, deal context, playbooks, or prior negotiations.
+- Image-only or scanned PDFs may not produce usable text because there is no OCR workflow yet.
+- Documents have a fixed size limit before analysis.
+- The model may still miss important passages or highlight ordinary wording.
+- Findings should always be checked against the original document.
+- Browser-local storage is useful for a prototype but is not a replacement for production document management, access control, or audit history.
+- Human judgement remains part of the workflow.
+
 ## Local setup
+
+For the easiest way to try it, I highly recommend using my self-hosted version at [portswigger.julian-hall.com](https://portswigger.julian-hall.com).
 
 This project uses Bun.
 
@@ -177,48 +212,8 @@ bun run check
 bun run build
 ```
 
-## Evaluation plan
-
-I would evaluate this by measuring whether it helps a reviewer work faster without missing important clauses.
-
-The first step would be to create a representative set of contracts and have an experienced reviewer label the passages that genuinely deserve attention. The labels should focus on the location and meaning of the passage, rather than asking the reviewer to agree with an AI-generated legal conclusion.
-
-The main measures would be:
-
-- recall of important passages
-- false-negative rate, especially important clauses that were missed
-- precision of highlighted passages
-- how much of the document can be safely de-emphasised
-- time taken to find the first important clause
-- total review time
-- whether summaries are faithful to the source text
-- latency and model cost per document
-
-I would compare three versions:
-
-1. normal manual review
-2. AI-assisted review using the first-pass classifier
-3. AI-assisted review using the full two-pass pipeline
-
-The most important result would not be whether the model writes an impressive summary. It would be whether reviewers find the clauses they care about more quickly and still feel confident that they have not missed something important.
-
-I would also include adversarial documents and test cases where the correct result is to flag uncertainty rather than confidently classify text as boilerplate.
-
-## Known limitations
-
-- This is a prototype and is not safe for untrusted or sensitive contracts.
-- Prompt-injection controls are not implemented.
-- The tool does not provide legal advice, approve wording, answer questions, or suggest amendments.
-- It only has access to the document itself, not related emails, deal context, playbooks, or prior negotiations.
-- Image-only or scanned PDFs may not produce usable text because there is no OCR workflow yet.
-- Documents have a fixed size limit before analysis.
-- The model may still miss important passages or highlight ordinary wording.
-- Findings should always be checked against the original document.
-- Browser-local storage is useful for a prototype but is not a replacement for production document management, access control, or audit history.
-- Human judgement remains part of the workflow.
-
 ## Demo
 
 - Local demo: [http://localhost:3000/demo](http://localhost:3000/demo)
 - Source code: [GitHub repository](https://github.com/juleshall4/portswigger-task)
-- Hosted demo: add deployed URL here
+- Hosted demo: [portswigger.julian-hall.com](https://portswigger.julian-hall.com)
