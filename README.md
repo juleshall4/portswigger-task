@@ -53,13 +53,48 @@ The browser sends extracted text to a TanStack server function. The server funct
 
 ```mermaid
 flowchart LR
-    A["PDF uploaded in browser"] --> B["PDF.js extracts page-aware text"]
-    B --> C["Text split into bounded chunks"]
-    C --> D["First pass: classify every segment"]
-    D --> E["Keep likely review candidates"]
-    E --> F["Second pass: merge and summarise"]
-    F --> G["Validate structured output and source IDs"]
-    G --> H["Show highlights, notes, and export"]
+    subgraph INGEST["1 · Prepare"]
+        direction TB
+        A(["Upload PDF"]) --> B["PDF.js extracts text"]
+        B --> C["Page-aware text chunks"]
+    end
+
+    subgraph ANALYZE["2 · Analyse"]
+        direction TB
+        D["GPT-5.6 Luna<br/>classify every segment"] --> E["Keep likely review candidates"]
+        E --> F["GPT-5.6 Terra<br/>merge and summarise"]
+        F --> G["Validate findings<br/>against source text"]
+    end
+
+    subgraph REVIEW["3 · Review"]
+        direction TB
+        H["Amber highlights<br/>direct attention"]
+        I["Grey boilerplate<br/>still recoverable"]
+        H --> J["Click through findings"]
+        I --> J
+        J --> K["Add notes or export<br/>notes page"]
+    end
+
+    C --> D
+    G --> H
+    G --> I
+
+    classDef input fill:#eaf5ff,stroke:#6ca6d8,color:#102a43;
+    classDef ai fill:#fff4dc,stroke:#d29b32,color:#3d2b0b;
+    classDef amber fill:#fff1bd,stroke:#d49319,color:#4a3200;
+    classDef muted fill:#eef0f2,stroke:#89919b,color:#28323c;
+    classDef action fill:#e9f7ef,stroke:#65a87b,color:#173524;
+
+    class A,B,C input;
+    class D,E,F,G ai;
+    class H amber;
+    class I muted;
+    class J action;
+    class K action;
+
+    style INGEST fill:#f7fbff,stroke:#9fc7e6,stroke-width:1px
+    style ANALYZE fill:#fffbf2,stroke:#e0bd73,stroke-width:1px
+    style REVIEW fill:#f8faf9,stroke:#a9cdb5,stroke-width:1px
 ```
 
 ### First pass
