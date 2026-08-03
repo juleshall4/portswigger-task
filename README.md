@@ -159,7 +159,7 @@ The model is not given tools, access to other documents, or permission to take e
 
 There is an important limitation: prompt-injection protections are not implemented yet. A PDF can contain hidden text or instructions designed to manipulate a model. Because of that, the current build should not be used with untrusted or sensitive contracts.
 
-The repository includes pre-approved test documents in [`docs/`](docs/) for testing the live demo.
+The repository includes 5 pre-approved test documents in [`docs/`](docs/) for testing the live demo.
 
 These sample contracts are from Stanford's [ContractNLI dataset](https://stanfordnlp.github.io/contract-nli/).
 
@@ -182,7 +182,7 @@ Before using a system like this in production, I would add:
 
 For the easiest way to try it, I highly recommend using my self-hosted version at [portswigger.julian-hall.com](https://portswigger.julian-hall.com).
 
-I have provided pre-approved test documents in [`docs/`](docs/) for trying the live demo or running the project locally.
+I have provided 5 pre-approved test documents in [`docs/`](docs/) for trying the live demo or running the project locally.
 
 This project uses Bun.
 
