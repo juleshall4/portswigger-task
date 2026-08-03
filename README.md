@@ -6,8 +6,6 @@ An AI-assisted workflow to direct a legal reviewer's attention to the parts of a
 
 > The tool directs attention. It does not make legal judgements.
 
-Sample contracts are from Stanford's [ContractNLI dataset](https://stanfordnlp.github.io/contract-nli/).
-
 This is a small prototype using [GPT-5.6 Luna](https://developers.openai.com/api/docs/models/gpt-5.6-luna) and [GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra) to scan through contract documents and identify two broad types of content:
 
 - text that is likely to be familiar boilerplate
@@ -162,6 +160,8 @@ The model is not given tools, access to other documents, or permission to take e
 There is an important limitation: prompt-injection protections are not implemented yet. A PDF can contain hidden text or instructions designed to manipulate a model. Because of that, the current build should not be used with untrusted or sensitive contracts.
 
 The repository includes pre-approved test documents in [`docs/`](docs/) for testing the live demo.
+
+These sample contracts are from Stanford's [ContractNLI dataset](https://stanfordnlp.github.io/contract-nli/).
 
 Before using a system like this in production, I would add:
 
