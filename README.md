@@ -1,3 +1,5 @@
+> This project was completed as a task for a PortSwigger job interview: explore how AI could help a small in-house legal team review mostly boilerplate, low-stakes commercial contracts, such as mutual NDAs and customer order forms.
+
 ## Contract Review
 
 ![Contract review preview](docs/images/preview.png)
